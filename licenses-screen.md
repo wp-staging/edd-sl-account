@@ -156,7 +156,9 @@ Response:
       price_id: 2,
       name: "Comment Edit Pro - Agency",
       description: "(250 sites, yearly renewal)",
-      price: "$101.24",
+      price: "$75.93", // Prorated price (if proration enabled)
+      base_price: "$101.24", // Base price before proration
+      is_prorated: true, // Whether proration is enabled for this upgrade
       expiration_date: "2026-12-03"
     },
     {
@@ -165,7 +167,9 @@ Response:
       price_id: 3,
       name: "Comment Edit Pro - Business",
       description: "(10 sites, yearly renewal)",
-      price: "$50.00",
+      price: "$50.00", // Full price (proration not enabled)
+      base_price: "$50.00",
+      is_prorated: false,
       expiration_date: "2026-12-03"
     }
   ]
@@ -186,6 +190,19 @@ When this URL is accessed, EDD SL automatically:
 3. Redirects to checkout
 
 **Note:** The upgrade URL can also be generated in PHP and passed to the frontend, or generated client-side using the same format.
+
+**Proration:**
+
+EDD Software Licensing automatically calculates prorated upgrade costs using `edd_sl_get_license_upgrade_cost()`. This function:
+
+1. Checks if the upgrade path has `pro_rated` enabled
+2. If enabled, calculates prorated cost based on:
+   - **Cost-based proration**: `new_price - old_price` (default)
+   - **Time-based proration**: Based on time remaining on the current license (if configured in EDD SL settings)
+3. Applies any discounts specified in the upgrade path
+4. Returns the final upgrade cost
+
+The API endpoint uses this function to return the prorated price, so the frontend always displays the correct upgrade cost without needing to calculate it manually.
 
 ---
 
@@ -577,8 +594,20 @@ export function UpgradesDialog({ license, open, onOpenChange }) {
                       </p>
                     </div>
                     <div className="text-right space-y-2">
-                      <div className="text-2xl font-bold">
-                        {upgrade.price}
+                      <div>
+                        <div className="text-2xl font-bold">
+                          {upgrade.price}
+                        </div>
+                        {upgrade.is_prorated && upgrade.price !== upgrade.base_price && (
+                          <div className="text-xs text-muted-foreground line-through">
+                            {upgrade.base_price}
+                          </div>
+                        )}
+                        {upgrade.is_prorated && (
+                          <div className="text-xs text-green-600 font-medium">
+                            Prorated
+                          </div>
+                        )}
                       </div>
                       <Button
                         variant="default"
@@ -1058,9 +1087,21 @@ public function get_license_upgrades( $request ) {
             }
         }
 
-        // Get price amount.
-        $price_amount = edd_get_price_option_amount( $download_id, $price_id );
-        $price_formatted = edd_currency_filter( edd_format_amount( $price_amount ) );
+        // Get upgrade cost (automatically calculates proration if enabled).
+        // EDD Software Licensing function: Calculates prorated cost if upgrade path has pro_rated enabled.
+        $upgrade_cost = edd_sl_get_license_upgrade_cost( $license_id, $upgrade_id );
+        $price_formatted = edd_currency_filter( edd_format_amount( $upgrade_cost ) );
+        
+        // Get base price for comparison (non-prorated).
+        if ( is_numeric( $price_id ) ) {
+            $base_price = edd_get_price_option_amount( $download_id, $price_id );
+        } else {
+            $base_price = edd_get_download_price( $download_id );
+        }
+        $base_price_formatted = edd_currency_filter( edd_format_amount( $base_price ) );
+        
+        // Check if proration is enabled for this upgrade path.
+        $is_prorated = ! empty( $path['pro_rated'] );
 
         // Get license details for description.
         $description = '';
@@ -1088,13 +1129,15 @@ public function get_license_upgrades( $request ) {
         }
 
         $formatted_upgrades[] = array(
-            'upgrade_id'     => $upgrade_id,
-            'download_id'    => $download_id,
-            'price_id'       => $price_id,
-            'name'            => $product_name,
-            'description'     => $description,
-            'price'           => $price_formatted,
-            'expiration_date' => $expiration_date,
+            'upgrade_id'      => $upgrade_id,
+            'download_id'     => $download_id,
+            'price_id'        => $price_id,
+            'name'             => $product_name,
+            'description'      => $description,
+            'price'            => $price_formatted, // Prorated price (if proration enabled).
+            'base_price'       => $base_price_formatted, // Base price before proration.
+            'is_prorated'      => $is_prorated, // Whether proration is enabled for this upgrade.
+            'expiration_date'  => $expiration_date,
         );
     }
 

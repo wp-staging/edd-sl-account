@@ -335,4 +335,78 @@ class Functions {
 
 		return false;
 	}
+
+	/**
+	 * Get all licenses data for the current user.
+	 *
+	 * @return array Licenses array with product and license details.
+	 */
+	public static function get_licenses_data() {
+		// WordPress core function.
+		$user_id = get_current_user_id();
+
+		if ( ! $user_id ) {
+			return array();
+		}
+
+		// Check if EDD Software Licensing is active.
+		if ( ! function_exists( 'edd_software_licensing' ) ) {
+			return array();
+		}
+
+		// EDD Software Licensing function: Get all licenses for this user.
+		$licenses = \edd_software_licensing()->get_license_keys_of_user(
+			$user_id,
+			0, // All products.
+			'any', // All statuses.
+			true // Include child licenses.
+		);
+
+		if ( ! $licenses ) {
+			return array();
+		}
+
+		$licenses_data = array();
+
+		foreach ( $licenses as $license ) {
+			// Skip child licenses in the main list (they're included in parent).
+			if ( $license->parent > 0 ) {
+				continue;
+			}
+
+			$expiration      = $license->expiration;
+			$expiration_date = null;
+
+			if ( $expiration && ! $license->is_lifetime ) {
+				$expiration_date = date( 'Y-m-d', $expiration );
+			}
+
+			// Get product name with price variation if applicable.
+			$product_name = get_the_title( $license->download_id ); // WordPress core function.
+
+			// If there's a price_id, append the price variation name.
+			if ( ! empty( $license->price_id ) && edd_has_variable_prices( $license->download_id ) ) {
+				$prices = edd_get_variable_prices( $license->download_id );
+				if ( isset( $prices[ $license->price_id ] ) ) {
+					$price_name = $prices[ $license->price_id ]['name'];
+					$product_name .= ' - ' . $price_name;
+				}
+			}
+
+			$licenses_data[] = array(
+				'id'               => $license->ID,
+				'key'              => $license->license_key,
+				'status'           => $license->status,
+				'activation_count' => $license->activation_count,
+				'activation_limit' => $license->activation_limit,
+				'expiration_date'  => $expiration_date,
+				'is_lifetime'      => $license->is_lifetime,
+				'product_id'       => $license->download_id,
+				'product_name'     => $product_name,
+				'price_id'         => $license->price_id,
+			);
+		}
+
+		return $licenses_data;
+	}
 }

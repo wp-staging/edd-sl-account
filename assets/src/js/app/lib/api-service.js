@@ -30,5 +30,87 @@ export const apiService = {
 
     return response.json();
   },
+
+  /**
+   * Get activated sites for a license.
+   *
+   * @param {number} licenseId License ID.
+   * @returns {Promise<Object>} Sites data.
+   */
+  async getLicenseActivations(licenseId) {
+    const response = await fetch(`${API_BASE}/licenses/${licenseId}/activations`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-WP-Nonce': API_NONCE,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        error.message || `Failed to fetch activations: ${response.statusText}`
+      );
+    }
+
+    return response.json();
+  },
+
+  /**
+   * Deactivate a site for a license.
+   *
+   * @param {number} licenseId License ID.
+   * @param {number} siteId Site activation ID.
+   * @returns {Promise<Object>} Deactivation result.
+   */
+  async deactivateSite(licenseId, siteId) {
+    const response = await fetch(
+      `${API_BASE}/licenses/${licenseId}/activations/${siteId}`,
+      {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-WP-Nonce': API_NONCE,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        error.message || `Failed to deactivate site: ${response.statusText}`
+      );
+    }
+
+    return response.json();
+  },
+
+  /**
+   * Get available upgrades for a license.
+   *
+   * @param {number} licenseId License ID.
+   * @returns {Promise<Object>} Upgrades data.
+   */
+  async getLicenseUpgrades(licenseId) {
+    const response = await fetch(`${API_BASE}/licenses/${licenseId}/upgrades`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-WP-Nonce': API_NONCE,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        error.message || `Failed to fetch upgrades: ${response.statusText}`
+      );
+    }
+
+    return response.json();
+  },
 };
 

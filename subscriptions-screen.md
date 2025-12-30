@@ -19,7 +19,7 @@ The Subscriptions screen displays a customer's active and inactive subscriptions
 
 ### Header Section
 
-- **Title**: "Active Subscriptions" (large, bold)
+- **Title**: "Subscriptions" (large, bold)
 - **Description**: "View your active subscriptions." (muted text)
 
 ### Filter Tabs
@@ -68,7 +68,7 @@ Each `SubscriptionCard` uses shadcn `<Card>` component:
   - If renewal discount is active:
     - Show original price (strikethrough, muted text): "~~$29.00~~"
     - Show discounted price (bold, dark gray): "$21.75"
-    - Show discount amount (green text): "Save 30%"
+    - Show discount amount as percentage (green text): "Save 30%"
     - Show interval: "/ Yearly"
     - Format: "~~$29.00~~ **$21.75** / Yearly • Save 30%"
   - If no discount:
@@ -110,7 +110,7 @@ Each subscription object should contain:
   product_name: string,          // Product name with variant details
   price: string,                 // Formatted discounted price (e.g., "$21.75")
   original_price: string,       // Formatted original price before discount (e.g., "$29.00")
-  discount_amount: string,       // Formatted discount amount (e.g., "$7.25")
+  discount_amount: string,       // Formatted discount amount as percentage (e.g., "30%")
   has_discount: boolean,         // Whether renewal discount is active
   interval: string,              // Billing interval (e.g., "Yearly", "Monthly")
   price_display: string,         // Combined price and interval (e.g., "$21.75 / Yearly")
@@ -250,26 +250,33 @@ const renderPrice = (subscription) => {
 
 1. User clicks "Cancel Subscription" button (from card or details modal)
 2. Open confirmation dialog (shadcn `<Dialog>`)
-3. Dialog shows:
+3. Dialog shows (initial state):
    - Title: "Cancel Subscription?"
    - Description: Warning message about cancellation (e.g., "Are you sure you want to cancel this subscription? You will continue to have access until the end of your current billing period.")
    - Actions:
-     - "Cancel Subscription" (destructive button) - Shows loading state when clicked
+     - "Cancel Subscription" (destructive button)
      - "Keep Subscription" (outline button) - Closes dialog
 4. On confirmation, make REST API call to get cancellation URL:
    - Call `POST /edd-sl-account/v1/subscriptions/{id}/cancel-url`
-   - Show loading state in dialog button (disable button, show spinner)
+   - Show loading state in dialog:
+     - Replace description with loading spinner/indicator
+     - Disable "Cancel Subscription" button
+     - Show loading text (e.g., "Processing...")
    - API validates subscription ownership and generates cancel URL server-side
 5. Handle API response:
    - If successful: Returns `{ success: true, cancel_url: "..." }`
      - Redirect user to EDD cancellation endpoint using `window.location.href = response.cancel_url`
      - Close dialog
+     - User completes cancellation on EDD account page
+     - User returns to dashboard (page reload will refresh subscription list with updated state)
    - If error: Returns `{ success: false, message: "..." }`
-     - Display error message in dialog (below description or as alert)
-     - Re-enable "Cancel Subscription" button
-     - Allow user to close dialog or try again
-6. User completes cancellation on EDD account page
-7. User returns to dashboard (subscription list will refresh on next visit or page reload)
+     - Replace description with error message (e.g., "Unable to process cancellation. Please try again or contact support.")
+     - Hide loading state
+     - Update dialog actions:
+       - "Try Again" button (outline variant) - Resets dialog to initial state (step 3) and allows user to retry
+       - "Contact Support" button (outline variant) - Links to support/help page (opens in new tab or navigates)
+       - "Close" button (outline variant) - Always visible, closes dialog
+     - Clear error state when user clicks "Try Again" (restore original description and buttons)
 
 ### Empty States
 
@@ -312,6 +319,24 @@ const renderPrice = (subscription) => {
 - Details: `<Button variant="outline">`
 - Cancel Subscription: `<Button variant="destructive">`
 - Button spacing: `gap-2` between buttons
+
+### Cancel Subscription Dialog States
+
+**Initial State**:
+- Title: "Cancel Subscription?"
+- Description: Warning message about cancellation
+- Actions: "Cancel Subscription" (destructive) + "Keep Subscription" (outline)
+
+**Loading State**:
+- Title: "Cancel Subscription?" (unchanged)
+- Description: Replaced with loading spinner/indicator + "Processing..." text
+- Actions: "Cancel Subscription" button disabled, "Keep Subscription" button hidden or disabled
+
+**Error State**:
+- Title: "Cancel Subscription?" (unchanged)
+- Description: Replaced with error message
+- Actions: "Try Again" (outline) + "Contact Support" (outline) + "Close" (outline, always visible)
+- All buttons enabled and functional
 
 ### Subscription Details Modal
 
@@ -417,7 +442,7 @@ Fetch detailed subscription information for the details modal:
     product_name: string,          // Product name with variant details
     price: string,                 // Formatted discounted price (e.g., "$12.99")
     original_price: string,        // Formatted original price before discount (e.g., "$19.99")
-    discount_amount: string,       // Formatted discount amount (e.g., "30%")
+    discount_amount: string,       // Formatted discount amount as percentage (e.g., "30%")
     has_discount: boolean,          // Whether renewal discount is active
     interval: string,              // Billing interval (e.g., "Yearly", "Monthly")
     status: string,                // Subscription status (e.g., "active", "expired", "cancelled")
@@ -464,7 +489,7 @@ array(
     'product_name'    => 'Comment Edit Pro – Hobbyist (3 sites, yearly renewal)',
     'price'           => '$21.75',              // Discounted price (renewal price)
     'original_price'  => '$29.00',             // Original price before discount
-    'discount_amount' => '$7.25',              // Discount amount saved
+    'discount_amount' => '30%',                // Discount amount as percentage
     'has_discount'    => true,                 // Whether renewal discount is active
     'interval'        => 'Yearly',
     'price_display'   => '$21.75 / Yearly',
@@ -497,10 +522,12 @@ array(
 - Get renewal price (discounted price) from subscription object
 - Get original price from subscription object or product price
 - Calculate discount amount: `$original_price - $renewal_price`
+- Calculate discount percentage: `( $discount_amount / $original_price ) * 100`
+- Format discount percentage: Round to whole number and append "%" (e.g., "30%")
 - Set `has_discount` to `true` if discount amount > 0
-- Format discount amount using `edd_currency_filter()` and `edd_format_amount()`
+- Store discount as percentage string in `discount_amount` field
 - Combine with interval for display: `$price . ' / ' . $interval`
-- If discount is active, include original price and discount amount in data structure
+- If discount is active, include original price and discount percentage in data structure
 
 **Product Name Formatting**:
 - Include product name with variant details (price name, site count, etc.)
@@ -510,6 +537,12 @@ array(
 - Do NOT include `cancel_url` or `cancel_nonce` in bootstrapped subscription data
 - Cancellation URLs are generated server-side via REST API endpoint for security
 - This prevents nonce exposure in frontend JavaScript
+
+**API Service Methods**:
+- Add the following methods to `api-service.js`:
+  - `getSubscriptionDetails(subscriptionId)` - Fetches detailed subscription information
+  - `getSubscriptionCancelUrl(subscriptionId)` - Gets cancellation URL from API
+- Follow the same pattern as existing methods (use fetch with X-WP-Nonce header)
 
 ### API::get_subscription_details()
 
@@ -554,13 +587,18 @@ public function get_subscription_cancel_url( WP_REST_Request $request )
 - Verify user owns the subscription: Compare subscription's customer ID with current user's customer ID
 - Verify subscription can be cancelled: Check subscription status and `can_cancel` property
 - Get EDD account page URL:
-  - Use `edd_get_recurring_subscription_cancel_url( $subscription_id )` if available
-  - Or construct manually: `edd_get_recurring_subscription_cancel_url()` or build from EDD settings
+  - Build manually using EDD account page setting: `edd_get_option( 'purchase_page' )` or account page URL
+  - Construct account page URL: `get_permalink( edd_get_option( 'purchase_page' ) )` or use `edd_get_recurring_subscription_cancel_url()` pattern
+  - If EDD Recurring has account page setting, use that; otherwise construct from EDD account page
 - Generate WordPress nonce:
-  - Use EDD's nonce generation: `wp_create_nonce( 'edd-recurring-cancel-' . $subscription_id )`
-  - Or use EDD Recurring's built-in nonce generation if available
-- Build cancellation URL:
+  - **Important**: Generate nonce the same way EDD Recurring does it so it validates correctly
+  - Check EDD Recurring source code for the exact nonce action used
+  - Typically: `wp_create_nonce( 'edd-recurring-cancel-' . $subscription_id )` or similar
+  - Verify nonce action matches EDD Recurring's validation in their cancel handler
+  - If unsure, check EDD Recurring plugin code for `wp_verify_nonce()` calls related to cancellation
+- Build cancellation URL manually:
   - Format: `{account_page_url}?action=details&subscription_id={id}&edd_action=cancel_subscription&sub_id={id}&_wpnonce={nonce}&block=1`
+  - Ensure all parameters match EDD Recurring's expected format
 - Return response: `array( 'success' => true, 'cancel_url' => $cancel_url )`
 
 **Error Handling**:
@@ -598,13 +636,13 @@ public function get_subscription_cancel_url( WP_REST_Request $request )
 2. User clicks "Cancel Subscription" button (active subscriptions only)
    - Open confirmation dialog
    - User confirms cancellation by clicking "Cancel Subscription" in dialog
-   - Show loading state on button
+   - Show loading state in dialog (replace description with spinner)
    - Make REST API call to `POST /edd-sl-account/v1/subscriptions/{id}/cancel-url`
    - API validates subscription and generates cancel URL server-side
    - On success, redirect to `cancel_url` from API response
-   - On error, display error message in dialog
+   - On error, replace description with error message and show "Try Again" and "Contact Support" buttons
    - User completes cancellation on EDD account page
-   - User can return to dashboard (subscription list will reflect changes on next visit)
+   - User returns to dashboard (page reload will refresh subscription list with updated state)
 
 ## Edge Cases
 
@@ -664,8 +702,11 @@ public function get_subscription_cancel_url( WP_REST_Request $request )
    - Verify cancel_url format matches EDD's expected format
 10. Test cancel subscription error handling:
     - Simulate API failure (network error, 500 error, etc.)
-    - Verify error message is displayed in dialog
-    - Verify user can close dialog and try again
+    - Verify error message replaces description in dialog
+    - Verify "Try Again" button appears and resets dialog to initial state
+    - Verify "Contact Support" button appears and links to support page
+    - Verify "Close" button is always visible and closes dialog
+    - Test that clicking "Try Again" clears error state and restarts flow
 10. Test subscription details modal:
     - Click "Details" button on subscription card
     - Verify modal opens

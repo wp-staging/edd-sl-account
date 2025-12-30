@@ -10,8 +10,9 @@
  * - WordPress core: get_current_user_id(), get_the_title()
  * - EDD core: edd_get_users_purchased_products(), edd_get_download_file_url(),
  *   edd_get_customer_by(), edd_get_orders(), edd_get_order_items(),
- *   edd_get_complete_order_statuses(), edd_has_user_purchased()
- * - EDD Software Licensing: edd_software_licensing()->get_license_keys_of_user()
+ *   edd_get_complete_order_statuses(), edd_has_user_purchased(), edd_get_download_files()
+ * - EDD Software Licensing: edd_software_licensing()->get_license_keys_of_user(),
+ *   edd_software_licensing()->get_download_version()
  * - EDD Recurring: EDD_Recurring_Subscriber class and get_subscriptions() method
  */
 
@@ -63,19 +64,27 @@ class Functions {
 			// Local method: Get subscription info if EDD Recurring is active.
 			$subscription_info = self::get_subscription_info( $product_id, $user_id );
 
+			// Get product version if EDD Software Licensing is active.
+			$version = null;
+			if ( function_exists( 'edd_software_licensing' ) ) {
+				// EDD Software Licensing function: Get download version.
+				$version = edd_software_licensing()->get_download_version( $product_id );
+			}
+
 			$products_data[] = array(
-				'id'                        => $product_id,
-				'name'                      => get_the_title( $product_id ), // WordPress core function.
-				'slug'                      => $product->post_name,
-				'download_id'               => $product_id,
-				'license_count'             => $license_summary['total'],
-				'active_license_count'      => $license_summary['active'],
-				'expired_license_count'     => $license_summary['expired'],
-				'download_url'              => esc_url_raw( $download_url ),
-				'has_subscription'          => ! empty( $subscription_info ),
-				'subscription_id'           => $subscription_info['id'] ?? null,
-				'subscription_status'       => $subscription_info['status'] ?? null,
-				'subscription_renewal_date' => $subscription_info['renewal_date'] ?? null,
+				'id'                         => $product_id,
+				'name'                       => get_the_title( $product_id ), // WordPress core function.
+				'slug'                       => $product->post_name,
+				'download_id'                => $product_id,
+				'license_count'              => $license_summary['total'],
+				'active_license_count'       => $license_summary['active'],
+				'expired_license_count'      => $license_summary['expired'],
+				'download_url'               => esc_url_raw( $download_url ),
+				'has_subscription'           => ! empty( $subscription_info ),
+				'subscription_id'            => $subscription_info['id'] ?? null,
+				'subscription_status'        => $subscription_info['status'] ?? null,
+				'subscription_purchase_date' => $subscription_info['purchase_date'] ?? null,
+				'version'                    => $version,
 			);
 		}
 
@@ -160,16 +169,16 @@ class Functions {
 
 		$latest = $subscriptions[0];
 
-		// Format the renewal date.
-		$renewal_date = null;
-		if ( ! empty( $latest->expiration ) ) {
-			$renewal_date = date( 'Y-m-d', strtotime( $latest->expiration ) );
+		// Format the purchase/creation date.
+		$purchase_date = null;
+		if ( ! empty( $latest->created ) ) {
+			$purchase_date = date( 'Y-m-d', strtotime( $latest->created ) );
 		}
 
 		return array(
-			'id'           => $latest->id,
-			'status'       => $latest->status,
-			'renewal_date' => $renewal_date,
+			'id'            => $latest->id,
+			'status'        => $latest->status,
+			'purchase_date' => $purchase_date,
 		);
 	}
 

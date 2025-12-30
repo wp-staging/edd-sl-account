@@ -13,6 +13,7 @@ export function LicensesPopover({ productId, productName, disabled = false }) {
   const [licenses, setLicenses] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [copiedLicenseId, setCopiedLicenseId] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -35,9 +36,37 @@ export function LicensesPopover({ productId, productName, disabled = false }) {
     }
   };
 
-  const copyToClipboard = (text) => {
-    navigator.clipboard.writeText(text);
-    // Could add toast notification here.
+  const copyToClipboard = async (text, licenseId) => {
+    try {
+      // Use modern Clipboard API if available.
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        // Fallback for older browsers or non-secure contexts.
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-999999px';
+        textArea.style.top = '-999999px';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+          document.execCommand('copy');
+        } catch (err) {
+          console.error('Fallback copy failed:', err);
+        }
+        document.body.removeChild(textArea);
+      }
+      
+      // Show visual feedback.
+      setCopiedLicenseId(licenseId);
+      setTimeout(() => {
+        setCopiedLicenseId(null);
+      }, 2000);
+    } catch (err) {
+      console.error('Failed to copy to clipboard:', err);
+    }
   };
 
   const handleManageClick = () => {
@@ -82,9 +111,9 @@ export function LicensesPopover({ productId, productName, disabled = false }) {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => copyToClipboard(license.key)}
+                            onClick={() => copyToClipboard(license.key, license.id)}
                           >
-                            Copy
+                            {copiedLicenseId === license.id ? 'Copied!' : 'Copy'}
                           </Button>
                         </div>
                       </div>

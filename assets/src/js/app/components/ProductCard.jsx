@@ -18,10 +18,12 @@ export function ProductCard({ product }) {
         <div className="flex items-center justify-between">
           <div className="flex-1">
             <CardTitle className="mb-2">{product.name}</CardTitle>
-            {/* Status/Renewal info */}
+            {/* Status/Purchase info */}
             <p className="text-sm text-muted-foreground">
-              {product.has_subscription && product.subscription_renewal_date
-                ? `Renews ${new Date(product.subscription_renewal_date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
+              {product.has_subscription && product.subscription_purchase_date
+                ? `Purchased ${new Date(product.subscription_purchase_date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${product.version ? ` • v${product.version}` : ''}`
+                : product.version
+                ? `v${product.version}`
                 : 'Never Expires'}
             </p>
           </div>

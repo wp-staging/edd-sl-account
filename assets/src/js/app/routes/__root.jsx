@@ -1,11 +1,6 @@
-import { Outlet } from '@tanstack/react-router';
-import { Layout } from '../components/Layout';
+import { DashboardLayout } from '../components/DashboardLayout';
 
 export function RootRoute() {
-  return (
-    <Layout>
-      <Outlet />
-    </Layout>
-  );
+  return <DashboardLayout />;
 }
 

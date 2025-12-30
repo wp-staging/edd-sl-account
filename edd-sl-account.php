@@ -120,8 +120,25 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 				EDD_SL_ACCOUNT_VER
 			);
 
-			// Return the container div for React to mount to.
-			return '<div data-edd-sl-account-app></div>';
+			// Bootstrap placeholder data structure.
+			$data = array(
+				'products'      => array(),
+				'licenses'      => array(),
+				'orders'        => array(),
+				'subscriptions' => array(),
+			);
+
+			// Output the container div and bootstrap data.
+			ob_start();
+			?>
+		<div data-edd-sl-account-app></div>
+			<?php
+			wp_localize_script(
+				'edd-sl-account',
+				'edd_sl_account',
+				$data
+			);
+			return ob_get_clean();
 		}
 	}
 } // End if class_exists check.

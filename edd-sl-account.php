@@ -11,11 +11,16 @@
  * @package         EDD_SL_Account
  */
 
-namespace dlxplugins\EDD_SL_Account;
+namespace DLXPlugins\EDD_SL_Account;
 
 // Exit if accessed directly.
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+// Load Composer autoloader.
+if ( file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
+	require_once __DIR__ . '/vendor/autoload.php';
 }
 
 if ( ! class_exists( 'EDD_SL_Account' ) ) {
@@ -81,7 +86,7 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 		 * @return      void
 		 */
 		private function includes() {
-			// Include files here if needed.
+			// API class is autoloaded via Composer.
 		}
 
 		/**
@@ -93,6 +98,19 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 		 */
 		private function hooks() {
 			add_shortcode( 'edd_sl_account', array( $this, 'edd_sl_account_shortcode' ) );
+			add_action( 'rest_api_init', array( $this, 'register_api_routes' ) );
+		}
+
+		/**
+		 * Register REST API routes.
+		 *
+		 * @access      public
+		 * @since       1.0.0
+		 * @return      void
+		 */
+		public function register_api_routes() {
+			$api = new \DLXPlugins\EDD_SL_Account\API();
+			$api->register_routes();
 		}
 
 		/**
@@ -120,25 +138,22 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 				EDD_SL_ACCOUNT_VER
 			);
 
-			// Bootstrap placeholder data structure.
+			// Get products data using helper class.
 			$data = array(
-				'products'      => array(),
-				'licenses'      => array(),
-				'orders'        => array(),
-				'subscriptions' => array(),
+				'products'  => Functions::get_products_data(),
+				'api_nonce' => wp_create_nonce( 'wp_rest' ),
+				'api_url'   => rest_url( 'edd-sl-account/v1' ),
 			);
 
-			// Output the container div and bootstrap data.
-			ob_start();
-			?>
-		<div data-edd-sl-account-app></div>
-			<?php
+			// Localize script with data.
 			wp_localize_script(
 				'edd-sl-account',
 				'edd_sl_account',
 				$data
 			);
-			return ob_get_clean();
+
+			// Return the container div for React to mount to.
+			return '<div data-edd-sl-account-app></div>';
 		}
 	}
 } // End if class_exists check.

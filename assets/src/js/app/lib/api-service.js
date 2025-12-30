@@ -1,0 +1,34 @@
+// Get API base URL and nonce from bootstrapped data.
+const API_BASE = window.edd_sl_account?.api_url || '/wp-json/edd-sl-account/v1';
+const API_NONCE = window.edd_sl_account?.api_nonce || '';
+
+export const apiService = {
+  /**
+   * Get licenses for a specific product.
+   *
+   * Uses WordPress REST API with proper nonce authentication.
+   *
+   * @param {number} productId Product ID.
+   * @returns {Promise<Object>} License data.
+   */
+  async getProductLicenses(productId) {
+    const response = await fetch(`${API_BASE}/products/${productId}/licenses`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-WP-Nonce': API_NONCE,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        error.message || `Failed to fetch licenses: ${response.statusText}`
+      );
+    }
+
+    return response.json();
+  },
+};
+

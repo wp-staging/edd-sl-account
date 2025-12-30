@@ -1,0 +1,329 @@
+<?php
+/**
+ * Helper Functions
+ *
+ * @package     EDD_SL_Account
+ * @since       1.0.0
+ *
+ * Function Sources:
+ * - Local methods: Methods defined in this class
+ * - WordPress core: get_current_user_id(), get_the_title()
+ * - EDD core: edd_get_users_purchased_products(), edd_get_download_file_url(),
+ *   edd_get_customer_by(), edd_get_orders(), edd_get_order_items(),
+ *   edd_get_complete_order_statuses(), edd_has_user_purchased()
+ * - EDD Software Licensing: edd_software_licensing()->get_license_keys_of_user()
+ * - EDD Recurring: EDD_Recurring_Subscriber class and get_subscriptions() method
+ */
+
+namespace DLXPlugins\EDD_SL_Account;
+
+// Exit if accessed directly.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Functions class.
+ *
+ * Static helper methods for EDD SL Account.
+ */
+class Functions {
+
+	/**
+	 * Get products data for the current user.
+	 *
+	 * @return array Products array with license summaries and download URLs.
+	 */
+	public static function get_products_data() {
+		// WordPress core function.
+		$user_id = get_current_user_id();
+
+		if ( ! $user_id ) {
+			return array();
+		}
+
+		// EDD function: Get all products the user has purchased.
+		$products = edd_get_users_purchased_products( $user_id, 'complete' );
+
+		if ( ! $products ) {
+			return array();
+		}
+
+		$products_data = array();
+
+		foreach ( $products as $product ) {
+			$product_id = $product->ID;
+
+			// Local method: Get license summary for this product.
+			$license_summary = self::get_license_summary( $product_id, $user_id );
+
+			// Local method: Get the most relevant download URL.
+			$download_url = self::get_download_url( $product_id, $user_id );
+
+			// Local method: Get subscription info if EDD Recurring is active.
+			$subscription_info = self::get_subscription_info( $product_id, $user_id );
+
+			$products_data[] = array(
+				'id'                        => $product_id,
+				'name'                      => get_the_title( $product_id ), // WordPress core function.
+				'slug'                      => $product->post_name,
+				'download_id'               => $product_id,
+				'license_count'             => $license_summary['total'],
+				'active_license_count'      => $license_summary['active'],
+				'expired_license_count'     => $license_summary['expired'],
+				'download_url'              => esc_url_raw( $download_url ),
+				'has_subscription'          => ! empty( $subscription_info ),
+				'subscription_id'           => $subscription_info['id'] ?? null,
+				'subscription_status'       => $subscription_info['status'] ?? null,
+				'subscription_renewal_date' => $subscription_info['renewal_date'] ?? null,
+			);
+		}
+
+		return $products_data;
+	}
+
+	/**
+	 * Get license summary for a product.
+	 *
+	 * @param int $product_id Product ID.
+	 * @param int $user_id    User ID.
+	 * @return array License summary counts.
+	 */
+	public static function get_license_summary( $product_id, $user_id ) {
+		// Check if EDD Software Licensing is active.
+		if ( ! function_exists( 'edd_software_licensing' ) ) {
+			return array(
+				'total'   => 0,
+				'active'  => 0,
+				'expired' => 0,
+			);
+		}
+
+		// EDD Software Licensing function: Get all licenses for this product and user.
+		$licenses = edd_software_licensing()->get_license_keys_of_user(
+			$user_id,
+			$product_id,
+			'any',
+			true // Include child licenses.
+		);
+
+		$summary = array(
+			'total'   => count( $licenses ),
+			'active'  => 0,
+			'expired' => 0,
+		);
+
+		foreach ( $licenses as $license ) {
+			$status = $license->status;
+			if ( 'active' === $status ) {
+				++$summary['active'];
+			} elseif ( 'expired' === $status ) {
+				++$summary['expired'];
+			}
+		}
+
+		return $summary;
+	}
+
+	/**
+	 * Get subscription info for a product.
+	 *
+	 * @param int $product_id Product ID.
+	 * @param int $user_id    User ID.
+	 * @return array|false Subscription info or false.
+	 */
+	public static function get_subscription_info( $product_id, $user_id ) {
+		// Check if EDD Recurring is active.
+		if ( ! class_exists( 'EDD_Recurring_Subscriber' ) ) {
+			return false;
+		}
+
+		// EDD Recurring class: Get subscriber object for this user.
+		$subscriber = new \EDD_Recurring_Subscriber( $user_id, true );
+
+		// EDD Recurring method: Get user subscriptions for this product with active status.
+		$subscriptions = $subscriber->get_subscriptions( $product_id, array( 'active' ) );
+
+		if ( empty( $subscriptions ) ) {
+			return false;
+		}
+
+		// Get the most recently renewed subscription.
+		usort(
+			$subscriptions,
+			function ( $a, $b ) {
+				$date_a = isset( $a->expiration ) ? strtotime( $a->expiration ) : 0;
+				$date_b = isset( $b->expiration ) ? strtotime( $b->expiration ) : 0;
+				return $date_b - $date_a;
+			}
+		);
+
+		$latest = $subscriptions[0];
+
+		// Format the renewal date.
+		$renewal_date = null;
+		if ( ! empty( $latest->expiration ) ) {
+			$renewal_date = date( 'Y-m-d', strtotime( $latest->expiration ) );
+		}
+
+		return array(
+			'id'           => $latest->id,
+			'status'       => $latest->status,
+			'renewal_date' => $renewal_date,
+		);
+	}
+
+	/**
+	 * Get the most relevant download URL for a product.
+	 *
+	 * Uses real EDD functions to determine the best download link.
+	 *
+	 * @param int $product_id Product ID.
+	 * @param int $user_id    User ID.
+	 * @return string|false Download URL or false if none available.
+	 */
+	public static function get_download_url( $product_id, $user_id ) {
+		// 1. Check for active subscriptions first (EDD Recurring).
+		if ( class_exists( 'EDD_Recurring_Subscriber' ) ) {
+			// EDD Recurring class: Get subscriber object for this user.
+			$subscriber = new \EDD_Recurring_Subscriber( $user_id, true );
+
+			// EDD Recurring method: Get user subscriptions for this product with active status.
+			$subscriptions = $subscriber->get_subscriptions( $product_id, array( 'active' ) );
+
+			if ( ! empty( $subscriptions ) ) {
+				// Sort by expiration date, newest first.
+				usort(
+					$subscriptions,
+					function ( $a, $b ) {
+						$date_a = isset( $a->expiration ) ? strtotime( $a->expiration ) : 0;
+						$date_b = isset( $b->expiration ) ? strtotime( $b->expiration ) : 0;
+						return $date_b - $date_a;
+					}
+				);
+
+				$latest_subscription = $subscriptions[0];
+				$payment_id          = isset( $latest_subscription->parent_payment_id )
+					? $latest_subscription->parent_payment_id
+					: 0;
+
+				if ( $payment_id ) {
+					// EDD function: Get order object from payment ID.
+					$order = edd_get_order( $payment_id );
+
+					if ( $order ) {
+						// EDD function: Get order items for this product.
+						$order_items = edd_get_order_items(
+							array(
+								'order_id'   => $order->id,
+								'product_id' => $product_id,
+							)
+						);
+
+						if ( ! empty( $order_items ) ) {
+							$order_item = $order_items[0];
+
+							// EDD function: Get download files for this product and price ID.
+							$files = edd_get_download_files( $product_id, $order_item->price_id );
+
+							if ( ! empty( $files ) ) {
+								// Get the first file key.
+								$file_keys = array_keys( $files );
+								$file_key  = $file_keys[0];
+
+								// EDD function: Get download URL using the order item object.
+								// First parameter: Order_Item object, second: email, third: filekey.
+								$download_url = edd_get_download_file_url(
+									$order_item,
+									$order->email,
+									$file_key
+								);
+
+								if ( $download_url ) {
+									return $download_url;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// 2. Check for latest purchase/order.
+		// EDD function: Get customer by user ID.
+		$customer = edd_get_customer_by( 'user_id', $user_id );
+
+		if ( ! $customer ) {
+			return false;
+		}
+
+		// EDD function: Get orders that contain this product.
+		$orders = edd_get_orders(
+			array(
+				'customer_id' => $customer->id,
+				'status__in'  => edd_get_complete_order_statuses(), // EDD function.
+				'number'      => 999,
+				'type'        => 'sale',
+			)
+		);
+
+		$product_order_items = array();
+
+		foreach ( $orders as $order ) {
+			// EDD function: Check if this order contains the product.
+			$order_items = edd_get_order_items(
+				array(
+					'order_id'   => $order->id,
+					'product_id' => $product_id,
+				)
+			);
+
+			if ( ! empty( $order_items ) ) {
+				// Store order item with order for sorting.
+				foreach ( $order_items as $order_item ) {
+					$product_order_items[] = array(
+						'order'      => $order,
+						'order_item' => $order_item,
+					);
+				}
+			}
+		}
+
+		if ( ! empty( $product_order_items ) ) {
+			// Sort by date created, newest first.
+			usort(
+				$product_order_items,
+				function ( $a, $b ) {
+					return strtotime( $b['order']->date_created ) - strtotime( $a['order']->date_created );
+				}
+			);
+
+			$latest     = $product_order_items[0];
+			$order_item = $latest['order_item'];
+			$order      = $latest['order'];
+
+			// EDD function: Get download files for this product and price ID.
+			$files = edd_get_download_files( $product_id, $order_item->price_id );
+
+			if ( ! empty( $files ) ) {
+				// Get the first file key.
+				$file_keys = array_keys( $files );
+				$file_key  = $file_keys[0];
+
+				// EDD function: Get download URL using the order item object.
+				// First parameter: Order_Item object, second: email, third: filekey.
+				$download_url = edd_get_download_file_url(
+					$order_item,
+					$order->email,
+					$file_key
+				);
+
+				if ( $download_url ) {
+					return $download_url;
+				}
+			}
+		}
+
+		return false;
+	}
+}

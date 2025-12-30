@@ -1,0 +1,15 @@
+{
+  "name": "dlxplugins/edd-sl-account",
+  "description": "Account management for Easy Digital Downloads Software Licensing",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "autoload": {
+    "psr-4": {
+      "DLXPlugins\\EDD_SL_Account\\": "includes/"
+    }
+  },
+  "require": {
+    "php": ">=7.4"
+  }
+}
+

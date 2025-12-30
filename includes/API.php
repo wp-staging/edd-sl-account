@@ -32,6 +32,16 @@ class API {
 	public function register_routes() {
 		register_rest_route(
 			'edd-sl-account/v1',
+			'/account-data',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_account_data' ),
+				'permission_callback' => array( $this, 'check_user_permission' ),
+			)
+		);
+
+		register_rest_route(
+			'edd-sl-account/v1',
 			'/products/(?P<id>\d+)/licenses',
 			array(
 				'methods'             => 'GET',
@@ -100,6 +110,16 @@ class API {
 
 		register_rest_route(
 			'edd-sl-account/v1',
+			'/subscriptions',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_subscriptions' ),
+				'permission_callback' => array( $this, 'check_user_permission' ),
+			)
+		);
+
+		register_rest_route(
+			'edd-sl-account/v1',
 			'/subscriptions/(?P<id>\d+)',
 			array(
 				'methods'             => 'GET',
@@ -129,6 +149,35 @@ class API {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Get all account data (products, licenses, orders, subscriptions).
+	 *
+	 * @param \WP_REST_Request $request Request object (unused but required by REST API).
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_account_data( $request ) {
+		$user_id = get_current_user_id();
+
+		if ( ! $user_id ) {
+			return new \WP_Error(
+				'unauthorized',
+				__( 'You must be logged in to view account data.', 'edd-sl-account' ),
+				array( 'status' => 401 )
+			);
+		}
+
+		// Get all data using helper functions.
+		$data = array(
+			'success'       => true,
+			'products'      => Functions::get_products_data(),
+			'licenses'      => Functions::get_licenses_data(),
+			'orders'        => Functions::get_orders_data(),
+			'subscriptions' => Functions::get_subscriptions_data(),
+		);
+
+		return rest_ensure_response( $data );
 	}
 
 	/**
@@ -531,6 +580,40 @@ class API {
 
 	/**
 	 * Get detailed subscription information.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	/**
+	 * Get all subscriptions for the current user.
+	 *
+	 * @param \WP_REST_Request $request Request object (unused but required by REST API).
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_subscriptions( $request ) {
+		$user_id = get_current_user_id();
+
+		if ( ! $user_id ) {
+			return new \WP_Error(
+				'unauthorized',
+				__( 'You must be logged in to view subscriptions.', 'edd-sl-account' ),
+				array( 'status' => 401 )
+			);
+		}
+
+		// Get subscriptions data using helper function.
+		$subscriptions = Functions::get_subscriptions_data();
+
+		return rest_ensure_response(
+			array(
+				'success'       => true,
+				'subscriptions' => $subscriptions,
+			)
+		);
+	}
+
+	/**
+	 * Get subscription details.
 	 *
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response|\WP_Error

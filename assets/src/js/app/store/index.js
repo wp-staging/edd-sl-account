@@ -14,14 +14,13 @@ const UPDATE_ORDER = 'UPDATE_ORDER';
 const SET_SUBSCRIPTIONS = 'SET_SUBSCRIPTIONS';
 const UPDATE_SUBSCRIPTION = 'UPDATE_SUBSCRIPTION';
 
-// Initial state from wp_localize_script.
+// Initial state - all data is now loaded via REST API.
 const getInitialState = () => {
-  const data = window.edd_sl_account || {};
   return {
-    licenses: data.licenses || [],
-    products: data.products || [],
-    orders: data.orders || [],
-    subscriptions: data.subscriptions || [],
+    licenses: [],
+    products: [],
+    orders: [],
+    subscriptions: [],
   };
 };
 

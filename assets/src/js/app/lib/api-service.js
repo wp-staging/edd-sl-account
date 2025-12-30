@@ -4,6 +4,31 @@ const API_NONCE = window.edd_sl_account?.api_nonce || '';
 
 export const apiService = {
   /**
+   * Get all account data (products, licenses, orders, subscriptions).
+   *
+   * @returns {Promise<Object>} Account data.
+   */
+  async getAccountData() {
+    const response = await fetch(`${API_BASE}/account-data`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-WP-Nonce': API_NONCE,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        error.message || `Failed to fetch account data: ${response.statusText}`
+      );
+    }
+
+    return response.json();
+  },
+
+  /**
    * Get licenses for a specific product.
    *
    * Uses WordPress REST API with proper nonce authentication.
@@ -107,6 +132,31 @@ export const apiService = {
       const error = await response.json().catch(() => ({}));
       throw new Error(
         error.message || `Failed to fetch upgrades: ${response.statusText}`
+      );
+    }
+
+    return response.json();
+  },
+
+  /**
+   * Get all subscriptions for the current user.
+   *
+   * @returns {Promise<Object>} Subscriptions data.
+   */
+  async getSubscriptions() {
+    const response = await fetch(`${API_BASE}/subscriptions`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-WP-Nonce': API_NONCE,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        error.message || `Failed to fetch subscriptions: ${response.statusText}`
       );
     }
 

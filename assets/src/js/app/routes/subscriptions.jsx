@@ -14,7 +14,7 @@ export function SubscriptionsRoute() {
 	const [cancelSubscriptionId, setCancelSubscriptionId] = useState(null);
 	const [cancelRenewalDate, setCancelRenewalDate] = useState(null);
 
-	// Get subscriptions from the global store.
+	// Get subscriptions from the global store (already loaded by DashboardLayout).
 	const subscriptions = useSelect((select) => {
 		return select(store || STORE_NAME).getSubscriptions();
 	}, []);
@@ -53,6 +53,11 @@ export function SubscriptionsRoute() {
 		setCancelSubscriptionId(null);
 		setCancelRenewalDate(null);
 	};
+
+	// Show nothing if no subscriptions found.
+	if (subscriptions.length === 0) {
+		return null;
+	}
 
 	return (
 		<>

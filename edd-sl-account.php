@@ -138,15 +138,11 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 				EDD_SL_ACCOUNT_VER
 			);
 
-			// Get products, licenses, orders, and subscriptions data using helper class.
+			// Only pass API configuration. All data is loaded via REST API.
 			$data = array(
-				'products'      => Functions::get_products_data(),
-				'licenses'      => Functions::get_licenses_data(),
-				'orders'        => Functions::get_orders_data(),
-				'subscriptions' => Functions::get_subscriptions_data(),
-				'api_nonce'     => wp_create_nonce( 'wp_rest' ),
-				'api_url'       => rest_url( 'edd-sl-account/v1' ),
-				'checkout_url'  => edd_get_checkout_uri(), // EDD function: Get checkout page URL.
+				'api_nonce'    => wp_create_nonce( 'wp_rest' ),
+				'api_url'      => rest_url( 'edd-sl-account/v1' ),
+				'checkout_url' => edd_get_checkout_uri(), // EDD function: Get checkout page URL.
 			);
 
 			// Localize script with data.

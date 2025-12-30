@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom styles for the app */
+#edd-sl-account-app {
+  @apply min-h-screen;
+}
+

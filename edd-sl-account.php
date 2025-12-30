@@ -104,7 +104,24 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 		 * @return      string Shortcode output.
 		 */
 		public function edd_sl_account_shortcode( $atts ) {
-			return 'Hello world';
+			// Enqueue scripts and styles.
+			wp_enqueue_script(
+				'edd-sl-account',
+				EDD_SL_ACCOUNT_URL . 'assets/build/js/main.js',
+				array(),
+				EDD_SL_ACCOUNT_VER,
+				true
+			);
+
+			wp_enqueue_style(
+				'edd-sl-account',
+				EDD_SL_ACCOUNT_URL . 'assets/build/css/main.css',
+				array(),
+				EDD_SL_ACCOUNT_VER
+			);
+
+			// Return the container div for React to mount to.
+			return '<div data-edd-sl-account-app></div>';
 		}
 	}
 } // End if class_exists check.

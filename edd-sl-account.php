@@ -138,10 +138,11 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 				EDD_SL_ACCOUNT_VER
 			);
 
-			// Get products and licenses data using helper class.
+			// Get products, licenses, and orders data using helper class.
 			$data = array(
 				'products'     => Functions::get_products_data(),
 				'licenses'     => Functions::get_licenses_data(),
+				'orders'       => Functions::get_orders_data(),
 				'api_nonce'    => wp_create_nonce( 'wp_rest' ),
 				'api_url'      => rest_url( 'edd-sl-account/v1' ),
 				'checkout_url' => edd_get_checkout_uri(), // EDD function: Get checkout page URL.

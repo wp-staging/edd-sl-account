@@ -388,7 +388,7 @@ class Functions {
 			if ( ! empty( $license->price_id ) && edd_has_variable_prices( $license->download_id ) ) {
 				$prices = edd_get_variable_prices( $license->download_id );
 				if ( isset( $prices[ $license->price_id ] ) ) {
-					$price_name = $prices[ $license->price_id ]['name'];
+					$price_name    = $prices[ $license->price_id ]['name'];
 					$product_name .= ' - ' . $price_name;
 				}
 			}
@@ -408,5 +408,103 @@ class Functions {
 		}
 
 		return $licenses_data;
+	}
+
+	/**
+	 * Get orders data for the current user.
+	 *
+	 * @return array Orders array with order details.
+	 */
+	public static function get_orders_data() {
+		// WordPress core function.
+		$user_id = get_current_user_id();
+
+		if ( ! $user_id ) {
+			return array();
+		}
+
+		// EDD function: Get customer by user ID.
+		$customer = edd_get_customer_by( 'user_id', $user_id );
+
+		if ( ! $customer ) {
+			return array();
+		}
+
+		// EDD function: Get orders for this customer.
+		$orders = edd_get_orders(
+			array(
+				'customer_id'    => $customer->id,
+				'type'           => 'sale',
+				'status__not_in' => array( 'trash', 'abandoned' ),
+				'number'         => 999999, // Get all orders.
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
+		);
+
+		if ( empty( $orders ) ) {
+			return array();
+		}
+
+		$orders_data = array();
+
+		foreach ( $orders as $order ) {
+			// Get order number with prefix/postfix if sequential numbers are enabled.
+			$order_number = $order->get_number();
+
+			// Format order date as ISO 8601.
+			// EDD stores date_created as a string (MySQL datetime format: 'Y-m-d H:i:s').
+			// Convert to ISO 8601 format ('Y-m-d\TH:i:s') by replacing space with 'T'.
+			$order_date = $order->date_created;
+			if ( is_string( $order_date ) ) {
+				// Convert MySQL datetime (Y-m-d H:i:s) to ISO 8601 (Y-m-d\TH:i:s).
+				$date_iso = str_replace( ' ', 'T', $order_date );
+			} else {
+				// If it's a DateTime object, format it.
+				$date_iso = $order_date->format( 'Y-m-d\TH:i:s' );
+			}
+
+			// EDD functions: Format order total with currency.
+			$total_formatted = html_entity_decode(
+				edd_currency_filter( edd_format_amount( $order->total ) ),
+				ENT_QUOTES | ENT_HTML5
+			);
+
+			// Map EDD order status to display-friendly label.
+			$status_map = array(
+				'complete'   => 'Completed',
+				'pending'    => 'Pending',
+				'processing' => 'Processing',
+				'failed'     => 'Failed',
+				'refunded'   => 'Refunded',
+				'cancelled'  => 'Cancelled',
+			);
+
+			$status_label = isset( $status_map[ $order->status ] )
+				? $status_map[ $order->status ]
+				: ucfirst( $order->status );
+
+			// EDD function: Get receipt page URL.
+			$details_url = edd_get_receipt_page_uri( $order->id );
+
+			// EDD Pro function: Get invoice URL (if Invoices addon is active).
+			$invoice_url = '';
+			if ( function_exists( 'edd_invoices_get_invoice_url' ) ) {
+				$invoice_url = edd_invoices_get_invoice_url( $order->id );
+			}
+
+			$orders_data[] = array(
+				'id'           => $order->id,
+				'order_number' => $order_number,
+				'date'         => $date_iso,
+				'total'        => $total_formatted,
+				'status'       => $order->status,
+				'status_label' => $status_label,
+				'details_url'  => $details_url,
+				'invoice_url'  => $invoice_url,
+			);
+		}
+
+		return $orders_data;
 	}
 }

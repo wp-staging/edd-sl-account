@@ -168,6 +168,7 @@ export function LicenseCard({ license }) {
             variant="default"
             onClick={handleManageSites}
             className="flex-1"
+            disabled={currentLicense.activation_count === 0}
           >
             Manage Sites
           </Button>

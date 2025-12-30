@@ -84,10 +84,11 @@ export function SubscriptionDetailsModal({ subscriptionId, open, onClose }) {
 		  })
 		: '';
 
-	// Render price with discount information.
+	// Render price with discount information (only for active subscriptions).
 	const renderPrice = () => {
 		if (!subscription) return null;
-		if (subscription.has_discount) {
+		// Only show discount information for active subscriptions.
+		if (subscription.status === 'active' && subscription.has_discount) {
 			return (
 				<div className="text-right">
 					<span className="line-through text-muted-foreground">
@@ -101,6 +102,7 @@ export function SubscriptionDetailsModal({ subscriptionId, open, onClose }) {
 				</div>
 			);
 		}
+		// For non-active subscriptions, just show the regular price.
 		return (
 			<div className="text-right">
 				{subscription.price} / {subscription.interval}

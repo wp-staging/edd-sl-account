@@ -1,5 +1,6 @@
 import { Card, CardTitle, CardContent } from './ui/card';
 import { Button } from './ui/button';
+import { Download } from 'lucide-react';
 import { LicensesPopover } from './LicensesPopover';
 
 export function ProductCard({ product }) {
@@ -13,10 +14,10 @@ export function ProductCard({ product }) {
   };
 
   return (
-    <Card>
+    <Card className="@container">
       <CardContent className="pt-6">
-        <div className="flex items-center justify-between">
-          <div className="flex-1">
+        <div className="flex flex-col @[400px]:flex-row items-start @[400px]:items-center justify-between gap-4">
+          <div className="flex-1 min-w-0">
             <CardTitle className="mb-2">{product.name}</CardTitle>
             {/* Status/Purchase info */}
             <p className="text-sm text-muted-foreground">
@@ -27,20 +28,20 @@ export function ProductCard({ product }) {
                 : 'Never Expires'}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 w-full @[400px]:w-auto">
             {/* Download Button */}
-            <div className={!product.download_url ? 'opacity-50' : ''}>
-              <Button
-                onClick={handleDownload}
-                disabled={!product.download_url}
-                variant="outline"
-              >
-                Download
-              </Button>
-            </div>
+            <Button
+              onClick={handleDownload}
+              disabled={!product.download_url}
+              variant="default"
+              className="flex items-center gap-2 w-full @[400px]:w-auto"
+            >
+              <Download className="h-4 w-4" />
+              Download
+            </Button>
 
             {/* License Summary - Always visible, grayed out if no licenses */}
-            <div className={`flex items-center gap-2 ${!hasLicenses ? 'opacity-50' : ''}`}>
+            <div className={`${!hasLicenses ? 'opacity-50' : ''} w-full @[400px]:w-auto`}>
               <LicensesPopover 
                 productId={product.id} 
                 productName={product.name}

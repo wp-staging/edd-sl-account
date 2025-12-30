@@ -1,9 +1,16 @@
 import { useState, useEffect } from 'react';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from './ui/dialog';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { Separator } from './ui/separator';
+import { Key } from 'lucide-react';
 import { apiService } from '../lib/api-service';
 import { useNavigate } from '@tanstack/react-router';
 import { LoadingSpinner } from './LoadingSpinner';
@@ -75,38 +82,47 @@ export function LicensesPopover({ productId, productName, disabled = false }) {
   };
 
   return (
-    <Popover open={open && !disabled} onOpenChange={(newOpen) => !disabled && setOpen(newOpen)}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled}>
-          View Licenses
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-80" align="end">
-        <div className="space-y-4">
-          <div>
-            <h4 className="font-semibold mb-2">{productName}</h4>
+    <>
+      <Button
+        variant="default"
+        size="sm"
+        disabled={disabled}
+        className="flex items-center gap-2 w-full @[400px]:w-auto"
+        onClick={() => !disabled && setOpen(true)}
+      >
+        <Key className="h-4 w-4" />
+        View Licenses
+      </Button>
+      <Dialog open={open && !disabled} onOpenChange={(newOpen) => !disabled && setOpen(newOpen)}>
+        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>{productName}</DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto pr-2">
             {loading ? (
-              <div className="py-4">
+              <div className="py-8 flex items-center justify-center">
                 <LoadingSpinner size="sm" />
               </div>
             ) : error ? (
-              <p className="text-sm text-destructive">{error}</p>
+              <p className="text-sm text-destructive py-4">{error}</p>
             ) : licenses.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No licenses found.</p>
+              <p className="text-sm text-muted-foreground py-4">No licenses found.</p>
             ) : (
               <div className="space-y-4">
-                {licenses.map((license) => (
-                  <div key={license.id} className="space-y-2">
-                    <Separator />
-                    <div className="space-y-2">
+                {licenses.map((license, index) => (
+                  <div key={license.id} className="space-y-3">
+                    {index > 0 && <Separator />}
+                    <div className="space-y-3">
                       {/* License Key */}
                       <div>
-                        <label className="text-xs text-muted-foreground">License Key</label>
+                        <label className="text-xs font-medium text-muted-foreground mb-1 block">
+                          License Key
+                        </label>
                         <div className="flex gap-2">
                           <Input
                             readOnly
                             value={license.key}
-                            className="font-mono text-xs"
+                            className="font-mono text-xs flex-1"
                           />
                           <Button
                             variant="outline"
@@ -155,23 +171,27 @@ export function LicensesPopover({ productId, productName, disabled = false }) {
               </div>
             )}
           </div>
-
-          {/* Manage Link */}
-          {licenses.length > 0 && (
-            <div>
-              <Separator />
+          <DialogFooter>
+            {licenses.length > 0 && (
               <Button
-                variant="link"
-                className="w-full justify-start p-0 h-auto"
+                variant="outline"
                 onClick={handleManageClick}
+                className="w-full sm:w-auto"
               >
                 Manage Licenses →
               </Button>
-            </div>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => setOpen(false)}
+              className="bg-gray-700 hover:bg-gray-800 hover:text-white text-white border-gray-700"
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

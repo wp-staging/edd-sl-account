@@ -90,7 +90,7 @@ export function LicenseCard({ license }) {
   };
 
   return (
-    <Card>
+    <Card className="@container">
       <CardHeader>
         <CardTitle>{currentLicense.product_name}</CardTitle>
       </CardHeader>
@@ -100,7 +100,7 @@ export function LicenseCard({ license }) {
           <label className="text-sm font-medium mb-2 block">
             License Key:
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col @[400px]:flex-row gap-2">
             <div className="flex-1 relative">
               <Key className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -113,6 +113,7 @@ export function LicenseCard({ license }) {
               variant="outline"
               size="sm"
               onClick={() => copyToClipboard(currentLicense.key)}
+              className="w-full @[400px]:w-auto"
             >
               {copied ? 'Copied!' : 'Copy'}
             </Button>
@@ -163,11 +164,11 @@ export function LicenseCard({ license }) {
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-3 pt-2">
+        <div className="flex flex-col @[400px]:grid @[400px]:grid-cols-2 gap-3 pt-2">
           <Button
             variant="default"
             onClick={handleManageSites}
-            className="flex-1"
+            className="w-full @[400px]:flex-1"
             disabled={currentLicense.activation_count === 0}
           >
             Manage Sites
@@ -176,7 +177,7 @@ export function LicenseCard({ license }) {
             <Button
               variant="default"
               onClick={handleViewUpgrades}
-              className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+              className="w-full @[400px]:flex-1 bg-green-600 hover:bg-green-700 text-white"
             >
               View Upgrades
             </Button>

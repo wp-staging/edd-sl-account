@@ -28,14 +28,14 @@ export function OrderCard({ order }) {
   };
 
   return (
-    <Card>
+    <Card className="@container">
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col @[400px]:flex-row items-start @[400px]:items-center justify-between gap-4">
           <div>
             <h3 className="font-medium">Order: {order.order_number}</h3>
             <p className="text-sm text-muted-foreground mt-1">{formattedDate}</p>
           </div>
-          <div className="text-right">
+          <div className="text-left @[400px]:text-right">
             <Badge className={getStatusBadgeColor(order.status)}>
               {order.status_label}
             </Badge>
@@ -44,10 +44,10 @@ export function OrderCard({ order }) {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button
             variant="default"
-            className="bg-gray-700 hover:bg-gray-800 text-white hover:text-white"
+            className="bg-gray-700 hover:bg-gray-800 text-white hover:text-white w-full @[400px]:w-auto"
             asChild
           >
             <a href={order.details_url}>View Order Details</a>
@@ -55,7 +55,7 @@ export function OrderCard({ order }) {
           {order.invoice_url && (
             <Button
               variant="default"
-              className="bg-gray-700 hover:bg-gray-800 text-white hover:text-white"
+              className="bg-gray-700 hover:bg-gray-800 text-white hover:text-white w-full @[400px]:w-auto"
               asChild
             >
               <a href={order.invoice_url}>View Invoice</a>

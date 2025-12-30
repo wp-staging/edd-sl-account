@@ -142,9 +142,16 @@ class API {
 				'callback'            => array( $this, 'get_subscription_cancel_url' ),
 				'permission_callback' => array( $this, 'check_user_permission' ),
 				'args'                => array(
-					'id' => array(
+					'id'           => array(
 						'required' => true,
 						'type'     => 'integer',
+					),
+					'redirect_url' => array(
+						'required'          => false,
+						'type'              => 'string',
+						'validate_callback' => function ( $param ) {
+							return empty( $param ) || filter_var( $param, FILTER_VALIDATE_URL ) !== false;
+						},
 					),
 				),
 			)
@@ -929,7 +936,13 @@ class API {
 		$nonce_action = 'edd-recurring-cancel-' . $subscription_id;
 		$nonce        = wp_create_nonce( $nonce_action );
 
-		// Build cancellation URL.
+		// Get redirect URL from request body if provided, otherwise use account page.
+		$redirect_url = $request->get_param( 'redirect_url' );
+		if ( ! $redirect_url || ! filter_var( $redirect_url, FILTER_VALIDATE_URL ) ) {
+			$redirect_url = $account_page_url;
+		}
+
+		// Build cancellation URL with redirect parameter.
 		$cancel_url = add_query_arg(
 			array(
 				'action'          => 'details',
@@ -938,6 +951,7 @@ class API {
 				'sub_id'          => $subscription_id,
 				'_wpnonce'        => $nonce,
 				'block'           => 1,
+				'redirect_to'     => urlencode( $redirect_url ),
 			),
 			$account_page_url
 		);

@@ -99,6 +99,8 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 		private function hooks() {
 			add_shortcode( 'edd_sl_account', array( $this, 'edd_sl_account_shortcode' ) );
 			add_action( 'rest_api_init', array( $this, 'register_api_routes' ) );
+			// Handle redirect after subscription cancellation.
+			add_filter( 'edd_recurring_cancellation_redirect', array( $this, 'handle_cancellation_redirect' ), 10, 2 );
 		}
 
 		/**
@@ -138,11 +140,20 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 				EDD_SL_ACCOUNT_VER
 			);
 
+			// Get current page URL for redirect after subscription cancellation.
+			global $wp;
+			$current_url = home_url( add_query_arg( array(), $wp->request ) );
+			// If we're on a page, use the page permalink.
+			if ( is_page() ) {
+				$current_url = get_permalink();
+			}
+
 			// Only pass API configuration. All data is loaded via REST API.
 			$data = array(
 				'api_nonce'    => wp_create_nonce( 'wp_rest' ),
 				'api_url'      => rest_url( 'edd-sl-account/v1' ),
 				'checkout_url' => edd_get_checkout_uri(), // EDD function: Get checkout page URL.
+				'current_url'  => $current_url, // Current page URL for redirect after cancellation.
 			);
 
 			// Localize script with data.
@@ -154,6 +165,28 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 
 			// Return the container div for React to mount to.
 			return '<div data-edd-sl-account-app></div>';
+		}
+
+		/**
+		 * Handle redirect after subscription cancellation.
+		 *
+		 * @param string $redirect Default redirect URL.
+		 * @param object $subscription Subscription object.
+		 * @return string Redirect URL.
+		 */
+		public function handle_cancellation_redirect( $redirect, $subscription ) {
+			// Check if redirect_to parameter is in the URL.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- This is a redirect URL parameter, not a form submission.
+			$redirect_to = isset( $_GET['redirect_to'] ) ? esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ) : '';
+
+			if ( ! empty( $redirect_to ) && filter_var( $redirect_to, FILTER_VALIDATE_URL ) ) {
+				// Remove query args that EDD adds and add our redirect.
+				$redirect = remove_query_arg( array( '_wpnonce', 'edd_action', 'sub_id', 'block', 'redirect_to' ), $redirect_to );
+				// Add success message parameter.
+				$redirect = add_query_arg( array( 'edd-message' => 'cancelled' ), $redirect );
+			}
+
+			return $redirect;
 		}
 	}
 } // End if class_exists check.

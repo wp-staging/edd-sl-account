@@ -119,16 +119,11 @@ export function DashboardLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm border-b">
-        <div className="container mx-auto px-4 py-4">
-          <h1 className="text-2xl font-semibold">EDD SL Account</h1>
-        </div>
-      </header>
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex gap-8">
+    <div>
+      <div className="container mx-auto">
+        <div className="flex flex-col md:flex-row gap-8">
           {/* Sidebar Navigation */}
-          <aside className="w-64 flex-shrink-0">
+          <aside className="w-full md:w-64 flex-shrink-0">
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-2">
               <Tabs
                 value={getActiveTab()}

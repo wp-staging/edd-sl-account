@@ -42,9 +42,10 @@ export function SubscriptionCard({ subscription, onDetailsClick, onCancelClick }
 		}
 	};
 
-	// Render price with discount information.
+	// Render price with discount information (only for active subscriptions).
 	const renderPrice = () => {
-		if (subscription.has_discount) {
+		// Only show discount information for active subscriptions.
+		if (subscription.status === 'active' && subscription.has_discount) {
 			return (
 				<div>
 					<span className="line-through text-muted-foreground">
@@ -58,6 +59,7 @@ export function SubscriptionCard({ subscription, onDetailsClick, onCancelClick }
 				</div>
 			);
 		}
+		// For non-active subscriptions, just show the regular price.
 		return (
 			<div>
 				{subscription.price} / {subscription.interval}
@@ -66,9 +68,9 @@ export function SubscriptionCard({ subscription, onDetailsClick, onCancelClick }
 	};
 
 	return (
-		<Card>
+		<Card className="@container">
 			<CardHeader>
-				<div className="flex items-center justify-between">
+				<div className="flex flex-col @[400px]:flex-row items-start @[400px]:items-center justify-between gap-4">
 					<div>
 						<h3 className="font-medium">Subscription #{subscription.subscription_number}</h3>
 						<p className="text-sm text-muted-foreground mt-1 font-medium">
@@ -76,7 +78,7 @@ export function SubscriptionCard({ subscription, onDetailsClick, onCancelClick }
 						</p>
 						<div className="text-sm text-muted-foreground mt-1">{renderPrice()}</div>
 					</div>
-					<div className="text-right">
+					<div className="text-left @[400px]:text-right">
 						<Badge className={getStatusBadgeColor(subscription.status)}>
 							{getStatusLabel(subscription.status)}
 						</Badge>
@@ -87,12 +89,20 @@ export function SubscriptionCard({ subscription, onDetailsClick, onCancelClick }
 				</div>
 			</CardHeader>
 			<CardContent>
-				<div className="flex gap-2">
-					<Button variant="default" onClick={() => onDetailsClick(subscription.id)}>
+				<div className="flex flex-wrap gap-2">
+					<Button 
+						variant="default" 
+						onClick={() => onDetailsClick(subscription.id)}
+						className="w-full @[400px]:w-auto"
+					>
 						View Details
 					</Button>
 					{subscription.can_cancel && subscription.status === 'active' && (
-						<Button variant="secondary" onClick={() => onCancelClick(subscription.id)}>
+						<Button 
+							variant="secondary" 
+							onClick={() => onCancelClick(subscription.id)}
+							className="w-full @[400px]:w-auto"
+						>
 							Cancel Subscription
 						</Button>
 					)}

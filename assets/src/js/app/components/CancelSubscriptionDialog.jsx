@@ -25,10 +25,22 @@ export function CancelSubscriptionDialog({ subscriptionId, renewalDate, open, on
 		: null;
 
 	const handleCancel = async () => {
+		// Get current page URL from bootstrapped data for redirect.
+		const baseUrl = window.edd_sl_account?.current_url || null;
+		
+		// Prevent cancellation if redirect URL is not available.
+		if (!baseUrl) {
+			setError('Unable to determine redirect URL. Please refresh the page and try again.');
+			return;
+		}
+
+		// Append the subscriptions hash route to the URL.
+		const redirectUrl = baseUrl.split('#')[0] + '#/subscriptions';
+
 		setLoading(true);
 		setError(null);
 		try {
-			const response = await apiService.getSubscriptionCancelUrl(subscriptionId);
+			const response = await apiService.getSubscriptionCancelUrl(subscriptionId, redirectUrl);
 			if (response.success && response.cancel_url) {
 				// Redirect to EDD cancellation page.
 				window.location.href = response.cancel_url;

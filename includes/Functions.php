@@ -58,6 +58,11 @@ class Functions {
 			// Local method: Get license summary for this product.
 			$license_summary = self::get_license_summary( $product_id, $user_id );
 
+			// Only show products that have at least one active license.
+			if ( empty( $license_summary['total'] ) || $license_summary['total'] < 1 ) {
+				continue;
+			}
+
 			// Local method: Get the most relevant download URL.
 			$download_url = self::get_download_url( $product_id, $user_id );
 

@@ -193,9 +193,15 @@ export const apiService = {
    * Get cancellation URL for a subscription.
    *
    * @param {number} subscriptionId Subscription ID.
+   * @param {string} redirectUrl Optional redirect URL after cancellation.
    * @returns {Promise<Object>} Cancellation URL.
    */
-  async getSubscriptionCancelUrl(subscriptionId) {
+  async getSubscriptionCancelUrl(subscriptionId, redirectUrl = null) {
+    const body = {};
+    if (redirectUrl) {
+      body.redirect_url = redirectUrl;
+    }
+
     const response = await fetch(`${API_BASE}/subscriptions/${subscriptionId}/cancel-url`, {
       method: 'POST',
       credentials: 'same-origin',
@@ -203,6 +209,7 @@ export const apiService = {
         'Content-Type': 'application/json',
         'X-WP-Nonce': API_NONCE,
       },
+      body: JSON.stringify(body),
     });
 
     if (!response.ok) {

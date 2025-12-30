@@ -633,6 +633,9 @@ video {
 .mt-3 {
   margin-top: 0.75rem;
 }
+.mb-\[20px\] {
+  margin-bottom: 20px;
+}
 .block {
   display: block;
 }
@@ -753,8 +756,14 @@ video {
 .animate-spin {
   animation: spin 1s linear infinite;
 }
+.cursor-pointer {
+  cursor: pointer;
+}
 .grid-cols-1 {
   grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+.grid-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .flex-col {
   flex-direction: column;
@@ -935,6 +944,10 @@ video {
   --tw-bg-opacity: 1;
   background-color: rgb(55 65 81 / var(--tw-bg-opacity, 1));
 }
+.bg-\[\#2F4C84\] {
+  --tw-bg-opacity: 1;
+  background-color: rgb(47 76 132 / var(--tw-bg-opacity, 1));
+}
 .p-0 {
   padding: 0px;
 }
@@ -1102,6 +1115,10 @@ video {
 .text-white {
   --tw-text-opacity: 1;
   color: rgb(255 255 255 / var(--tw-text-opacity, 1));
+}
+.text-gray-900 {
+  --tw-text-opacity: 1;
+  color: rgb(17 24 39 / var(--tw-text-opacity, 1));
 }
 .line-through {
   text-decoration-line: line-through;
@@ -1297,6 +1314,14 @@ video {
 .data-\[state\=open\]\:bg-accent[data-state="open"] {
   background-color: hsl(var(--accent));
 }
+.data-\[state\=inactive\]\:bg-white[data-state="inactive"] {
+  --tw-bg-opacity: 1;
+  background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
+}
+.data-\[state\=active\]\:\!bg-\[\#2F4C84\][data-state="active"] {
+  --tw-bg-opacity: 1 !important;
+  background-color: rgb(47 76 132 / var(--tw-bg-opacity, 1)) !important;
+}
 .data-\[state\=active\]\:text-foreground[data-state="active"] {
   color: hsl(var(--foreground));
 }
@@ -1307,9 +1332,27 @@ video {
 .data-\[state\=open\]\:text-muted-foreground[data-state="open"] {
   color: hsl(var(--muted-foreground));
 }
+.data-\[state\=inactive\]\:text-gray-900[data-state="inactive"] {
+  --tw-text-opacity: 1;
+  color: rgb(17 24 39 / var(--tw-text-opacity, 1));
+}
+.data-\[state\=active\]\:\!text-white[data-state="active"] {
+  --tw-text-opacity: 1 !important;
+  color: rgb(255 255 255 / var(--tw-text-opacity, 1)) !important;
+}
 .data-\[state\=active\]\:shadow-sm[data-state="active"] {
   --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --tw-shadow-colored: 0 1px 2px 0 var(--tw-shadow-color);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+.data-\[state\=active\]\:\!shadow-none[data-state="active"] {
+  --tw-shadow: 0 0 #0000 !important;
+  --tw-shadow-colored: 0 0 #0000 !important;
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow) !important;
+}
+.data-\[state\=active\]\:shadow-none[data-state="active"] {
+  --tw-shadow: 0 0 #0000;
+  --tw-shadow-colored: 0 0 #0000;
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 .data-\[state\=active\]\:hover\:bg-\[\#2F4C84\]:hover[data-state="active"] {
@@ -1355,6 +1398,19 @@ video {
   .lg\:grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+.\[\&\[data-state\=active\]\]\:\!bg-\[\#2F4C84\][data-state=active] {
+  --tw-bg-opacity: 1 !important;
+  background-color: rgb(47 76 132 / var(--tw-bg-opacity, 1)) !important;
+}
+.\[\&\[data-state\=active\]\]\:\!text-white[data-state=active] {
+  --tw-text-opacity: 1 !important;
+  color: rgb(255 255 255 / var(--tw-text-opacity, 1)) !important;
+}
+.\[\&\[data-state\=active\]\]\:\!shadow-none[data-state=active] {
+  --tw-shadow: 0 0 #0000 !important;
+  --tw-shadow-colored: 0 0 #0000 !important;
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow) !important;
 }
 .\[\&\[data-state\=active\]_svg\]\:text-white[data-state=active] svg {
   --tw-text-opacity: 1;

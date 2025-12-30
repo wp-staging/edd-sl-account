@@ -163,7 +163,7 @@ export function LicenseCard({ license }) {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex gap-3 pt-2">
+        <div className="grid grid-cols-2 gap-3 pt-2">
           <Button
             variant="default"
             onClick={handleManageSites}
@@ -172,13 +172,15 @@ export function LicenseCard({ license }) {
           >
             Manage Sites
           </Button>
-          <Button
-            variant="default"
-            onClick={handleViewUpgrades}
-            className="flex-1 bg-green-600 hover:bg-green-700 text-white"
-          >
-            View Upgrades
-          </Button>
+          {currentLicense.has_upgrades && (
+            <Button
+              variant="default"
+              onClick={handleViewUpgrades}
+              className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+            >
+              View Upgrades
+            </Button>
+          )}
         </div>
       </CardContent>
 

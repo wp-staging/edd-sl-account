@@ -393,6 +393,13 @@ class Functions {
 				}
 			}
 
+			// Check if license has available upgrades.
+			// EDD Software Licensing function: Check if license has available upgrade paths.
+			$has_upgrades = false;
+			if ( function_exists( 'edd_sl_license_has_upgrades' ) ) {
+				$has_upgrades = edd_sl_license_has_upgrades( $license->ID );
+			}
+
 			$licenses_data[] = array(
 				'id'               => $license->ID,
 				'key'              => $license->license_key,
@@ -404,6 +411,7 @@ class Functions {
 				'product_id'       => $license->download_id,
 				'product_name'     => $product_name,
 				'price_id'         => $license->price_id,
+				'has_upgrades'     => $has_upgrades,
 			);
 		}
 

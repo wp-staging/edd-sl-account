@@ -57,15 +57,15 @@ export function LicensesRoute() {
       </div>
 
       {/* Product Filter */}
-      <div className="mb-6 flex items-center gap-3">
-        <label htmlFor="product-filter" className="text-sm font-medium">
+      <div className="mb-6">
+        <label htmlFor="product-filter" className="text-sm font-medium block mb-2">
           Product:
         </label>
         <select
           id="product-filter"
           value={selectedProduct}
           onChange={(e) => setSelectedProduct(e.target.value)}
-          className="px-3 py-2 border border-gray-300 rounded-md bg-white text-sm"
+          className="px-3 py-2 border border-gray-300 rounded-md bg-white text-sm inline-block w-auto min-w-[200px]"
         >
           <option value="all">All Products</option>
           {products.map((product) => (

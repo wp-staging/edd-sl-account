@@ -717,11 +717,17 @@ video {
 .w-\[1px\] {
   width: 1px;
 }
+.w-auto {
+  width: auto;
+}
 .w-full {
   width: 100%;
 }
 .min-w-0 {
   min-width: 0px;
+}
+.min-w-\[200px\] {
+  min-width: 200px;
 }
 .max-w-2xl {
   max-width: 42rem;

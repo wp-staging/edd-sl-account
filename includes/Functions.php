@@ -59,7 +59,7 @@ class Functions {
 			$license_summary = self::get_license_summary( $product_id, $user_id );
 
 			// Only show products that have at least one active license.
-			if ( empty( $license_summary['total'] ) || $license_summary['total'] < 1 ) {
+			if ( empty( $license_summary['total'] ) || $license_summary['total'] < 1 || $license_summary['expired'] === $license_summary['total'] ) {
 				continue;
 			}
 

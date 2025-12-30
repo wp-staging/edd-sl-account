@@ -256,9 +256,25 @@ class API {
 			);
 		}
 
+		// Calculate license status based on activation count.
+		// Status logic: 0 activations = inactive, >= 1 = active (unless expired/disabled).
+		$license_status = $license->status;
+		if ( ! in_array( $license_status, array( 'expired', 'disabled' ), true ) ) {
+			// Recalculate status based on current activation count.
+			$activation_count = $license->activation_count;
+			$license_status   = $activation_count >= 1 ? 'active' : 'inactive';
+		}
+
+		// Include license status in response so frontend can update it.
 		return rest_ensure_response(
 			array(
-				'sites' => $formatted_sites,
+				'sites'   => $formatted_sites,
+				'license' => array(
+					'id'               => $license->ID,
+					'status'           => $license_status,
+					'activation_count' => $license->activation_count,
+					'activation_limit' => $license->activation_limit,
+				),
 			)
 		);
 	}

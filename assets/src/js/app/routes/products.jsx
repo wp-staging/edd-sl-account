@@ -1,18 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useSelect } from '@wordpress/data';
 import { ProductCard } from '../components/ProductCard';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { STORE_NAME, store } from '../store';
 
 export function ProductsRoute() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    // Get products from localized script data.
-    // wp_localize_script creates window.edd_sl_account automatically.
-    const data = window.edd_sl_account || {};
-    setProducts(data.products || []);
-    setLoading(false);
+  // Get products from the global store.
+  // Use store object directly for consistency.
+  const products = useSelect((select) => {
+    return select(store || STORE_NAME).getProducts();
   }, []);
+
+  const loading = products.length === 0 && window.edd_sl_account?.products?.length === 0;
 
   if (loading) {
     return (

@@ -1,20 +1,17 @@
 import { useState, useEffect } from 'react';
+import { useSelect } from '@wordpress/data';
 import { LicenseCard } from '../components/LicenseCard';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { STORE_NAME, store } from '../store';
 
 export function LicensesRoute() {
-  const [licenses, setLicenses] = useState([]);
   const [filteredLicenses, setFilteredLicenses] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState('all');
 
-  useEffect(() => {
-    // Get licenses from localized script data.
-    const data = window.edd_sl_account || {};
-    const allLicenses = data.licenses || [];
-    setLicenses(allLicenses);
-    setFilteredLicenses(allLicenses);
-    setLoading(false);
+  // Get licenses from the global store.
+  // Use store object directly for consistency.
+  const licenses = useSelect((select) => {
+    return select(store || STORE_NAME).getLicenses();
   }, []);
 
   useEffect(() => {
@@ -35,9 +32,12 @@ export function LicensesRoute() {
     const license = licenses.find((l) => l.product_id === productId);
     return {
       id: productId,
-      name: license.product_name.split(' - ')[0], // Get base product name.
+      name: license?.product_name.split(' - ')[0] || '', // Get base product name.
     };
   });
+
+  // Loading state is no longer needed since data comes from store.
+  const loading = licenses.length === 0 && window.edd_sl_account?.licenses?.length === 0;
 
   if (loading) {
     return (
@@ -84,18 +84,7 @@ export function LicensesRoute() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {filteredLicenses.map((license) => (
-            <LicenseCard
-              key={license.id}
-              license={license}
-              onLicenseUpdate={(updatedLicense) => {
-                // Update the license in the licenses array.
-                setLicenses((prevLicenses) =>
-                  prevLicenses.map((l) =>
-                    l.id === updatedLicense.id ? updatedLicense : l
-                  )
-                );
-              }}
-            />
+            <LicenseCard key={license.id} license={license} />
           ))}
         </div>
       )}

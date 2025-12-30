@@ -8,6 +8,7 @@ import { LicensesRoute } from './app/routes/licenses';
 import { OrdersRoute } from './app/routes/orders';
 import { SubscriptionsRoute } from './app/routes/subscriptions';
 import './index.css';
+import './app/store'; // Import the store to register it before components use it.
 
 // Create a hash history instance for hash-based routing.
 const hashHistory = createHashHistory();

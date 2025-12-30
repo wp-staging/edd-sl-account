@@ -3,21 +3,28 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { Key } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useSelect, useDispatch } from '@wordpress/data';
 import { UpgradesDialog } from './UpgradesDialog';
 import { ManageSitesDialog } from './ManageSitesDialog';
 import { apiService } from '../lib/api-service';
+import { STORE_NAME, store } from '../store';
 
-export function LicenseCard({ license, onLicenseUpdate }) {
+export function LicenseCard({ license }) {
   const [copied, setCopied] = useState(false);
   const [sitesOpen, setSitesOpen] = useState(false);
   const [upgradesOpen, setUpgradesOpen] = useState(false);
-  const [currentLicense, setCurrentLicense] = useState(license);
 
-  // Update local state when license prop changes.
-  useEffect(() => {
-    setCurrentLicense(license);
-  }, [license]);
+  // Get current license from store (may have been updated).
+  // Use store object directly for consistency.
+  const currentLicense = useSelect(
+    (select) => select(store || STORE_NAME).getLicenseById(license.id),
+    [license.id]
+  ) || license;
+
+  // Get dispatch function to update store.
+  // Try using store object directly first, fallback to store name.
+  const { updateLicense } = useDispatch(store || STORE_NAME);
 
   const copyToClipboard = async (text) => {
     try {
@@ -52,35 +59,40 @@ export function LicenseCard({ license, onLicenseUpdate }) {
     setUpgradesOpen(true);
   };
 
-  const handleSiteDeactivated = () => {
-    // Update local license state with new activation count.
-    // Fetch updated license data from API.
-    apiService.getLicenseActivations(currentLicense.id)
-      .then((data) => {
-        const newActivationCount = data.sites?.length || 0;
-        const updatedLicense = {
-          ...currentLicense,
-          activation_count: newActivationCount,
-        };
-        setCurrentLicense(updatedLicense);
-        
-        // Notify parent component if callback provided.
-        if (onLicenseUpdate) {
-          onLicenseUpdate(updatedLicense);
-        }
-      })
-      .catch((err) => {
-        console.error('Failed to refresh license data:', err);
-      });
+  const handleSiteDeactivated = async () => {
+    // Fetch updated license data from API and update the global store.
+    try {
+      const data = await apiService.getLicenseActivations(currentLicense.id);
+      
+      // Get updated activation count from API.
+      const newActivationCount = data.license?.activation_count ?? data.sites?.length ?? 0;
+      
+      // Calculate status based on activation count (0 = inactive, >= 1 = active).
+      // Only override status if license is not expired or disabled.
+      let newStatus = data.license?.status ?? currentLicense.status;
+      if (newStatus !== 'expired' && newStatus !== 'disabled') {
+        newStatus = newActivationCount >= 1 ? 'active' : 'inactive';
+      }
+      
+      // Create updated license object with new activation count and calculated status.
+      const updatedLicense = {
+        ...currentLicense,
+        activation_count: newActivationCount,
+        status: newStatus,
+      };
+      
+      // Update the license in the global store.
+      // This will automatically trigger re-renders in all components using this license.
+      updateLicense(updatedLicense);
+    } catch (err) {
+      console.error('Failed to refresh license data:', err);
+    }
   };
-
-  // Use currentLicense state instead of license prop for display.
-  const displayLicense = currentLicense;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{displayLicense.product_name}</CardTitle>
+        <CardTitle>{currentLicense.product_name}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* License Key */}
@@ -93,14 +105,14 @@ export function LicenseCard({ license, onLicenseUpdate }) {
               <Key className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 readOnly
-                value={displayLicense.key}
+                value={currentLicense.key}
                 className="font-mono text-sm pl-10"
               />
             </div>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => copyToClipboard(displayLicense.key)}
+              onClick={() => copyToClipboard(currentLicense.key)}
             >
               {copied ? 'Copied!' : 'Copy'}
             </Button>
@@ -112,17 +124,17 @@ export function LicenseCard({ license, onLicenseUpdate }) {
           <span className="text-sm font-medium">Status:</span>
           <Badge
             variant={
-              displayLicense.status === 'active'
+              currentLicense.status === 'active'
                 ? 'default'
-                : displayLicense.status === 'expired'
+                : currentLicense.status === 'expired'
                 ? 'destructive'
                 : 'secondary'
             }
             className={
-              displayLicense.status === 'active' ? 'bg-green-600 hover:bg-green-700' : ''
+              currentLicense.status === 'active' ? 'bg-green-600 hover:bg-green-700' : ''
             }
           >
-            {displayLicense.status.charAt(0).toUpperCase() + displayLicense.status.slice(1)}
+            {currentLicense.status.charAt(0).toUpperCase() + currentLicense.status.slice(1)}
           </Badge>
         </div>
 
@@ -130,7 +142,7 @@ export function LicenseCard({ license, onLicenseUpdate }) {
         <div className="text-sm">
           <span className="font-medium">Activations:</span>{' '}
           <span className="text-muted-foreground">
-            {displayLicense.activation_count} / {displayLicense.activation_limit}
+            {currentLicense.activation_count} / {currentLicense.activation_limit}
           </span>
         </div>
 
@@ -138,10 +150,10 @@ export function LicenseCard({ license, onLicenseUpdate }) {
         <div className="text-sm">
           <span className="font-medium">Expires:</span>{' '}
           <span className="text-muted-foreground">
-            {displayLicense.is_lifetime
+            {currentLicense.is_lifetime
               ? 'Never'
-              : displayLicense.expiration_date
-              ? new Date(displayLicense.expiration_date).toLocaleDateString('en-US', {
+              : currentLicense.expiration_date
+              ? new Date(currentLicense.expiration_date).toLocaleDateString('en-US', {
                   month: 'long',
                   day: 'numeric',
                   year: 'numeric',
@@ -160,9 +172,9 @@ export function LicenseCard({ license, onLicenseUpdate }) {
             Manage Sites
           </Button>
           <Button
-            variant="outline"
+            variant="default"
             onClick={handleViewUpgrades}
-            className="flex-1"
+            className="flex-1 bg-green-600 hover:bg-green-700 text-white"
           >
             View Upgrades
           </Button>
@@ -171,7 +183,7 @@ export function LicenseCard({ license, onLicenseUpdate }) {
 
       {/* Manage Sites Dialog */}
       <ManageSitesDialog
-        license={displayLicense}
+        license={currentLicense}
         open={sitesOpen}
         onOpenChange={setSitesOpen}
         onSiteDeactivated={handleSiteDeactivated}
@@ -179,7 +191,7 @@ export function LicenseCard({ license, onLicenseUpdate }) {
 
       {/* Upgrades Dialog */}
       <UpgradesDialog
-        license={displayLicense}
+        license={currentLicense}
         open={upgradesOpen}
         onOpenChange={setUpgradesOpen}
       />

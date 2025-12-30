@@ -636,8 +636,17 @@ video {
 .mb-\[20px\] {
   margin-bottom: 20px;
 }
+.mr-2 {
+  margin-right: 0.5rem;
+}
+.mr-10 {
+  margin-right: 2.5rem;
+}
 .block {
   display: block;
+}
+.inline-block {
+  display: inline-block;
 }
 .flex {
   display: flex;
@@ -856,6 +865,9 @@ video {
 .border-b {
   border-bottom-width: 1px;
 }
+.border-solid {
+  border-style: solid;
+}
 .border-gray-200 {
   --tw-border-opacity: 1;
   border-color: rgb(229 231 235 / var(--tw-border-opacity, 1));
@@ -870,9 +882,19 @@ video {
   --tw-border-opacity: 1;
   border-color: rgb(209 213 219 / var(--tw-border-opacity, 1));
 }
+.border-current {
+  border-color: currentColor;
+}
+.border-gray-700 {
+  --tw-border-opacity: 1;
+  border-color: rgb(55 65 81 / var(--tw-border-opacity, 1));
+}
 .border-t-\[\#2F4C84\] {
   --tw-border-opacity: 1;
   border-top-color: rgb(47 76 132 / var(--tw-border-opacity, 1));
+}
+.border-r-transparent {
+  border-right-color: transparent;
 }
 .bg-background {
   background-color: hsl(var(--background));
@@ -947,6 +969,10 @@ video {
 .bg-\[\#2F4C84\] {
   --tw-bg-opacity: 1;
   background-color: rgb(47 76 132 / var(--tw-bg-opacity, 1));
+}
+.bg-orange-600 {
+  --tw-bg-opacity: 1;
+  background-color: rgb(234 88 12 / var(--tw-bg-opacity, 1));
 }
 .p-0 {
   padding: 0px;
@@ -1030,6 +1056,9 @@ video {
 }
 .text-right {
   text-align: right;
+}
+.align-\[-0\.125em\] {
+  vertical-align: -0.125em;
 }
 .font-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -1119,6 +1148,10 @@ video {
 .text-gray-900 {
   --tw-text-opacity: 1;
   color: rgb(17 24 39 / var(--tw-text-opacity, 1));
+}
+.text-gray-800 {
+  --tw-text-opacity: 1;
+  color: rgb(31 41 55 / var(--tw-text-opacity, 1));
 }
 .line-through {
   text-decoration-line: line-through;
@@ -1248,6 +1281,10 @@ video {
   --tw-bg-opacity: 1;
   background-color: rgb(31 41 55 / var(--tw-bg-opacity, 1));
 }
+.hover\:bg-orange-700:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(194 65 12 / var(--tw-bg-opacity, 1));
+}
 .hover\:text-accent-foreground:hover {
   color: hsl(var(--accent-foreground));
 }
@@ -1358,6 +1395,19 @@ video {
 .data-\[state\=active\]\:hover\:bg-\[\#2F4C84\]:hover[data-state="active"] {
   --tw-bg-opacity: 1;
   background-color: rgb(47 76 132 / var(--tw-bg-opacity, 1));
+}
+@media (prefers-reduced-motion: reduce) {
+
+  @keyframes spin {
+
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .motion-reduce\:animate-\[spin_1\.5s_linear_infinite\] {
+    animation: spin 1.5s linear infinite;
+  }
 }
 @media (min-width: 640px) {
 

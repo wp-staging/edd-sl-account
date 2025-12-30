@@ -97,6 +97,38 @@ class API {
 				),
 			)
 		);
+
+		register_rest_route(
+			'edd-sl-account/v1',
+			'/subscriptions/(?P<id>\d+)',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_subscription_details' ),
+				'permission_callback' => array( $this, 'check_user_permission' ),
+				'args'                => array(
+					'id' => array(
+						'required' => true,
+						'type'     => 'integer',
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			'edd-sl-account/v1',
+			'/subscriptions/(?P<id>\d+)/cancel-url',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'get_subscription_cancel_url' ),
+				'permission_callback' => array( $this, 'check_user_permission' ),
+				'args'                => array(
+					'id' => array(
+						'required' => true,
+						'type'     => 'integer',
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -493,6 +525,344 @@ class API {
 		return rest_ensure_response(
 			array(
 				'upgrades' => $formatted_upgrades,
+			)
+		);
+	}
+
+	/**
+	 * Get detailed subscription information.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_subscription_details( $request ) {
+		$subscription_id = absint( $request->get_param( 'id' ) );
+		$user_id         = get_current_user_id();
+
+		if ( ! $user_id ) {
+			return new \WP_Error(
+				'unauthorized',
+				'User not logged in.',
+				array( 'status' => 401 )
+			);
+		}
+
+		// Check if EDD Recurring is active.
+		if ( ! class_exists( 'EDD_Subscription' ) ) {
+			return new \WP_Error(
+				'service_unavailable',
+				'EDD Recurring is not active.',
+				array( 'status' => 503 )
+			);
+		}
+
+		// Load subscription object.
+		$subscription = new \EDD_Subscription( $subscription_id );
+
+		if ( ! $subscription || ! $subscription->id ) {
+			return new \WP_Error(
+				'not_found',
+				'Subscription not found.',
+				array( 'status' => 404 )
+			);
+		}
+
+		// Verify user owns the subscription.
+		$customer = edd_get_customer_by( 'user_id', $user_id );
+		if ( ! $customer || $subscription->customer_id !== $customer->id ) {
+			return new \WP_Error(
+				'forbidden',
+				'You do not have permission to view this subscription.',
+				array( 'status' => 403 )
+			);
+		}
+
+		// Get product name.
+		$product_id   = $subscription->product_id;
+		$product_name = get_the_title( $product_id );
+
+		// Get price ID if available.
+		$price_id = isset( $subscription->price_id ) ? $subscription->price_id : null;
+		// Ensure price_id is numeric if it exists.
+		if ( $price_id && ! is_numeric( $price_id ) ) {
+			$price_id = null;
+		}
+
+		// Build product name with variant details if price ID exists.
+		if ( $price_id ) {
+			$price_name = edd_get_price_option_name( $product_id, $price_id );
+			if ( $price_name ) {
+				$product_name .= ' – ' . $price_name;
+			}
+		}
+
+		// Get renewal price (discounted price).
+		$renewal_price = $subscription->recurring_amount;
+		// Ensure renewal price is numeric for comparison.
+		$renewal_price = edd_sanitize_amount( $renewal_price );
+
+		// Get original price from product.
+		// Handle variable pricing vs single price.
+		if ( $price_id && is_numeric( $price_id ) && edd_has_variable_prices( $product_id ) ) {
+			// Get variable prices array.
+			$prices = edd_get_variable_prices( $product_id );
+			if ( $prices && is_array( $prices ) && isset( $prices[ $price_id ] ) ) {
+				// Get raw amount from price array.
+				$original_price = isset( $prices[ $price_id ]['amount'] ) ? $prices[ $price_id ]['amount'] : 0;
+				$original_price = edd_sanitize_amount( $original_price );
+			} else {
+				// Fallback to regular download price if price_id not found.
+				$original_price = edd_get_download_price( $product_id );
+				$original_price = edd_sanitize_amount( $original_price );
+			}
+		} else {
+			// Use regular download price for single-priced products.
+			$original_price = edd_get_download_price( $product_id );
+			$original_price = edd_sanitize_amount( $original_price );
+		}
+
+		// Calculate discount if renewal price is less than original price.
+		$has_discount    = false;
+		$discount_amount = '';
+		if ( $renewal_price < $original_price && $original_price > 0 ) {
+			$has_discount        = true;
+			$discount_value      = $original_price - $renewal_price;
+			$discount_percentage = round( ( $discount_value / $original_price ) * 100 );
+			$discount_amount     = $discount_percentage . '%';
+		}
+
+		// Format prices.
+		$price_formatted = html_entity_decode(
+			edd_currency_filter( edd_format_amount( $renewal_price ) ),
+			ENT_QUOTES | ENT_HTML5
+		);
+
+		$original_price_formatted = '';
+		if ( $has_discount ) {
+			$original_price_formatted = html_entity_decode(
+				edd_currency_filter( edd_format_amount( $original_price ) ),
+				ENT_QUOTES | ENT_HTML5
+			);
+		}
+
+		// Get billing period/interval.
+		$period   = isset( $subscription->period ) ? $subscription->period : 'month';
+		$interval = ucfirst( $period );
+		if ( 'month' === $period ) {
+			$interval = 'Monthly';
+		} elseif ( 'year' === $period ) {
+			$interval = 'Yearly';
+		} elseif ( 'week' === $period ) {
+			$interval = 'Weekly';
+		} elseif ( 'day' === $period ) {
+			$interval = 'Daily';
+		}
+
+		// Format dates as ISO 8601.
+		$renewal_date = '';
+		if ( isset( $subscription->expiration ) && $subscription->expiration ) {
+			$renewal_date = $subscription->expiration;
+			if ( is_string( $renewal_date ) ) {
+				$renewal_date = str_replace( ' ', 'T', $renewal_date );
+			} else {
+				$renewal_date = $renewal_date->format( 'Y-m-d\TH:i:s' );
+			}
+		}
+
+		$expiration_date = '';
+		if ( isset( $subscription->expiration ) && $subscription->expiration ) {
+			$expiration_date = $subscription->expiration;
+			if ( is_string( $expiration_date ) ) {
+				$expiration_date = str_replace( ' ', 'T', $expiration_date );
+			} else {
+				$expiration_date = $expiration_date->format( 'Y-m-d\TH:i:s' );
+			}
+		}
+
+		$created_date = '';
+		if ( isset( $subscription->created ) && $subscription->created ) {
+			$created_date = $subscription->created;
+			if ( is_string( $created_date ) ) {
+				$created_date = str_replace( ' ', 'T', $created_date );
+			} else {
+				$created_date = $created_date->format( 'Y-m-d\TH:i:s' );
+			}
+		}
+
+		$next_payment_date = '';
+		if ( isset( $subscription->expiration ) && $subscription->expiration ) {
+			$next_payment_date = $subscription->expiration;
+			if ( is_string( $next_payment_date ) ) {
+				$next_payment_date = str_replace( ' ', 'T', $next_payment_date );
+			} else {
+				$next_payment_date = $next_payment_date->format( 'Y-m-d\TH:i:s' );
+			}
+		}
+
+		// Get status label.
+		$status_map = array(
+			'active'    => 'Active',
+			'expired'   => 'Expired',
+			'cancelled' => 'Cancelled',
+			'failing'   => 'Failing',
+			'trialling' => 'Trialling',
+			'pending'   => 'Pending',
+		);
+
+		$status_label = isset( $status_map[ $subscription->status ] )
+			? $status_map[ $subscription->status ]
+			: ucfirst( $subscription->status );
+
+		// Check if subscription can be cancelled.
+		$can_cancel = false;
+		if ( 'active' === $subscription->status ) {
+			$can_cancel = true;
+		}
+
+		// Get gateway.
+		$gateway = isset( $subscription->gateway ) ? $subscription->gateway : '';
+
+		// Format initial and recurring amounts.
+		$initial_amount = '';
+		if ( isset( $subscription->initial_amount ) ) {
+			$initial_amount = html_entity_decode(
+				edd_currency_filter( edd_format_amount( $subscription->initial_amount ) ),
+				ENT_QUOTES | ENT_HTML5
+			);
+		}
+
+		$recurring_amount = $price_formatted;
+
+		// Get times billed.
+		$times_billed = isset( $subscription->get_renewal_count ) ? $subscription->get_renewal_count() : 0;
+
+		return rest_ensure_response(
+			array(
+				'success'      => true,
+				'subscription' => array(
+					'id'                  => $subscription->id,
+					'subscription_number' => (string) $subscription->id,
+					'product_id'          => $product_id,
+					'product_name'        => $product_name,
+					'price'               => $price_formatted,
+					'original_price'      => $original_price_formatted,
+					'discount_amount'     => $discount_amount,
+					'has_discount'        => $has_discount,
+					'interval'            => $interval,
+					'status'              => $subscription->status,
+					'status_label'        => $status_label,
+					'renewal_date'        => $renewal_date,
+					'expiration_date'     => $expiration_date,
+					'created_date'        => $created_date,
+					'next_payment_date'   => $next_payment_date,
+					'times_billed'        => $times_billed,
+					'can_cancel'          => $can_cancel,
+					'gateway'             => $gateway,
+					'initial_amount'      => $initial_amount,
+					'recurring_amount'    => $recurring_amount,
+				),
+			)
+		);
+	}
+
+	/**
+	 * Get cancellation URL for a subscription.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_subscription_cancel_url( $request ) {
+		$subscription_id = absint( $request->get_param( 'id' ) );
+		$user_id         = get_current_user_id();
+
+		if ( ! $user_id ) {
+			return new \WP_Error(
+				'unauthorized',
+				'User not logged in.',
+				array( 'status' => 401 )
+			);
+		}
+
+		// Check if EDD Recurring is active.
+		if ( ! class_exists( 'EDD_Subscription' ) ) {
+			return new \WP_Error(
+				'service_unavailable',
+				'EDD Recurring is not active.',
+				array( 'status' => 503 )
+			);
+		}
+
+		// Load subscription object.
+		$subscription = new \EDD_Subscription( $subscription_id );
+
+		if ( ! $subscription || ! $subscription->id ) {
+			return new \WP_Error(
+				'not_found',
+				'Subscription not found.',
+				array( 'status' => 404 )
+			);
+		}
+
+		// Verify user owns the subscription.
+		$customer = edd_get_customer_by( 'user_id', $user_id );
+		if ( ! $customer || $subscription->customer_id !== $customer->id ) {
+			return new \WP_Error(
+				'forbidden',
+				'You do not have permission to cancel this subscription.',
+				array( 'status' => 403 )
+			);
+		}
+
+		// Verify subscription can be cancelled.
+		if ( 'active' !== $subscription->status ) {
+			return new \WP_Error(
+				'bad_request',
+				'This subscription cannot be cancelled.',
+				array( 'status' => 400 )
+			);
+		}
+
+		// Get EDD account page URL.
+		$account_page_id = edd_get_option( 'purchase_page' );
+		if ( ! $account_page_id ) {
+			return new \WP_Error(
+				'service_unavailable',
+				'Account page not configured.',
+				array( 'status' => 503 )
+			);
+		}
+
+		$account_page_url = get_permalink( $account_page_id );
+		if ( ! $account_page_url ) {
+			return new \WP_Error(
+				'service_unavailable',
+				'Account page URL could not be generated.',
+				array( 'status' => 503 )
+			);
+		}
+
+		// Generate nonce the same way EDD Recurring does it.
+		// Check EDD Recurring source for exact nonce action.
+		$nonce_action = 'edd-recurring-cancel-' . $subscription_id;
+		$nonce        = wp_create_nonce( $nonce_action );
+
+		// Build cancellation URL.
+		$cancel_url = add_query_arg(
+			array(
+				'action'          => 'details',
+				'subscription_id' => $subscription_id,
+				'edd_action'      => 'cancel_subscription',
+				'sub_id'          => $subscription_id,
+				'_wpnonce'        => $nonce,
+				'block'           => 1,
+			),
+			$account_page_url
+		);
+
+		return rest_ensure_response(
+			array(
+				'success'    => true,
+				'cancel_url' => $cancel_url,
 			)
 		);
 	}

@@ -112,5 +112,57 @@ export const apiService = {
 
     return response.json();
   },
+
+  /**
+   * Get detailed subscription information.
+   *
+   * @param {number} subscriptionId Subscription ID.
+   * @returns {Promise<Object>} Subscription details.
+   */
+  async getSubscriptionDetails(subscriptionId) {
+    const response = await fetch(`${API_BASE}/subscriptions/${subscriptionId}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-WP-Nonce': API_NONCE,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        error.message || `Failed to fetch subscription details: ${response.statusText}`
+      );
+    }
+
+    return response.json();
+  },
+
+  /**
+   * Get cancellation URL for a subscription.
+   *
+   * @param {number} subscriptionId Subscription ID.
+   * @returns {Promise<Object>} Cancellation URL.
+   */
+  async getSubscriptionCancelUrl(subscriptionId) {
+    const response = await fetch(`${API_BASE}/subscriptions/${subscriptionId}/cancel-url`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-WP-Nonce': API_NONCE,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        error.message || `Failed to get cancellation URL: ${response.statusText}`
+      );
+    }
+
+    return response.json();
+  },
 };
 

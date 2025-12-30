@@ -515,4 +515,182 @@ class Functions {
 
 		return $orders_data;
 	}
+
+	/**
+	 * Get subscriptions data for the current user.
+	 *
+	 * @return array Subscriptions array with subscription details.
+	 */
+	public static function get_subscriptions_data() {
+		// WordPress core function.
+		$user_id = get_current_user_id();
+
+		if ( ! $user_id ) {
+			return array();
+		}
+
+		// Check if EDD Recurring is active.
+		if ( ! class_exists( 'EDD_Recurring_Subscriber' ) ) {
+			return array();
+		}
+
+		// EDD Recurring class: Get subscriber object for this user.
+		$subscriber = new \EDD_Recurring_Subscriber( $user_id, true );
+
+		if ( ! $subscriber || ! $subscriber->id ) {
+			return array();
+		}
+
+		// EDD Recurring method: Get all subscriptions for this subscriber.
+		$subscriptions = $subscriber->get_subscriptions(
+			0,
+			array( 'active', 'expired', 'cancelled', 'failing', 'trialling', 'pending' )
+		);
+
+		if ( empty( $subscriptions ) ) {
+			return array();
+		}
+
+		$subscriptions_data = array();
+
+		foreach ( $subscriptions as $subscription ) {
+			// Get product name.
+			$product_id   = $subscription->product_id;
+			$product_name = get_the_title( $product_id );
+
+			// Get price ID if available.
+			$price_id = isset( $subscription->price_id ) ? $subscription->price_id : null;
+			// Ensure price_id is numeric if it exists.
+			if ( $price_id && ! is_numeric( $price_id ) ) {
+				$price_id = null;
+			}
+
+			// Build product name with variant details if price ID exists.
+			if ( $price_id ) {
+				$price_name = edd_get_price_option_name( $product_id, $price_id );
+				if ( $price_name ) {
+					$product_name .= ' – ' . $price_name;
+				}
+			}
+
+			// Get renewal price (discounted price).
+			$renewal_price = $subscription->recurring_amount;
+			// Ensure renewal price is numeric for comparison.
+			$renewal_price = edd_sanitize_amount( $renewal_price );
+
+			// Get original price from product.
+			// Handle variable pricing vs single price.
+			if ( $price_id && is_numeric( $price_id ) && edd_has_variable_prices( $product_id ) ) {
+				// Get variable prices array.
+				$prices = edd_get_variable_prices( $product_id );
+				if ( $prices && is_array( $prices ) && isset( $prices[ $price_id ] ) ) {
+					// Get raw amount from price array.
+					$original_price = isset( $prices[ $price_id ]['amount'] ) ? $prices[ $price_id ]['amount'] : 0;
+					$original_price = edd_sanitize_amount( $original_price );
+				} else {
+					// Fallback to regular download price if price_id not found.
+					$original_price = edd_get_download_price( $product_id );
+					$original_price = edd_sanitize_amount( $original_price );
+				}
+			} else {
+				// Use regular download price for single-priced products.
+				$original_price = edd_get_download_price( $product_id );
+				$original_price = edd_sanitize_amount( $original_price );
+			}
+
+			// Calculate discount if renewal price is less than original price.
+			$has_discount    = false;
+			$discount_amount = '';
+			if ( $renewal_price < $original_price && $original_price > 0 ) {
+				$has_discount        = true;
+				$discount_value      = $original_price - $renewal_price;
+				$discount_percentage = round( ( $discount_value / $original_price ) * 100 );
+				$discount_amount     = $discount_percentage . '%';
+			}
+
+			// Format prices.
+			$price_formatted = html_entity_decode(
+				edd_currency_filter( edd_format_amount( $renewal_price ) ),
+				ENT_QUOTES | ENT_HTML5
+			);
+
+			$original_price_formatted = '';
+			if ( $has_discount ) {
+				$original_price_formatted = html_entity_decode(
+					edd_currency_filter( edd_format_amount( $original_price ) ),
+					ENT_QUOTES | ENT_HTML5
+				);
+			}
+
+			// Get billing period/interval.
+			$period   = isset( $subscription->period ) ? $subscription->period : 'month';
+			$interval = ucfirst( $period );
+			if ( 'month' === $period ) {
+				$interval = 'Monthly';
+			} elseif ( 'year' === $period ) {
+				$interval = 'Yearly';
+			} elseif ( 'week' === $period ) {
+				$interval = 'Weekly';
+			} elseif ( 'day' === $period ) {
+				$interval = 'Daily';
+			}
+
+			// Format dates as ISO 8601.
+			$renewal_date = '';
+			if ( isset( $subscription->expiration ) && $subscription->expiration ) {
+				$renewal_date = $subscription->expiration;
+				if ( is_string( $renewal_date ) ) {
+					$renewal_date = str_replace( ' ', 'T', $renewal_date );
+				} else {
+					$renewal_date = $renewal_date->format( 'Y-m-d\TH:i:s' );
+				}
+			}
+
+			$expiration_date = '';
+			if ( isset( $subscription->expiration ) && $subscription->expiration ) {
+				$expiration_date = $subscription->expiration;
+				if ( is_string( $expiration_date ) ) {
+					$expiration_date = str_replace( ' ', 'T', $expiration_date );
+				} else {
+					$expiration_date = $expiration_date->format( 'Y-m-d\TH:i:s' );
+				}
+			}
+
+			// Get subscription details URL.
+			$details_url = '';
+			if ( function_exists( 'edd_get_recurring_subscription_cancel_url' ) ) {
+				// Try to get account page URL from EDD Recurring.
+				$account_page = edd_get_option( 'purchase_page' );
+				if ( $account_page ) {
+					$details_url = get_permalink( $account_page );
+				}
+			}
+
+			// Check if subscription can be cancelled.
+			$can_cancel = false;
+			if ( 'active' === $subscription->status ) {
+				$can_cancel = true;
+			}
+
+			$subscriptions_data[] = array(
+				'id'                  => $subscription->id,
+				'subscription_number' => (string) $subscription->id,
+				'product_id'          => $product_id,
+				'product_name'        => $product_name,
+				'price'               => $price_formatted,
+				'original_price'      => $original_price_formatted,
+				'discount_amount'     => $discount_amount,
+				'has_discount'        => $has_discount,
+				'interval'            => $interval,
+				'price_display'       => $price_formatted . ' / ' . $interval,
+				'status'              => $subscription->status,
+				'renewal_date'        => $renewal_date,
+				'expiration_date'     => $expiration_date,
+				'details_url'         => $details_url,
+				'can_cancel'          => $can_cancel,
+			);
+		}
+
+		return $subscriptions_data;
+	}
 }

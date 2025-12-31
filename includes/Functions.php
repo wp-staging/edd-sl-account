@@ -665,6 +665,16 @@ class Functions {
 				$has_upgrades = edd_sl_license_has_upgrades( $license->ID );
 			}
 
+			// Check if this license is part of a bundle.
+			$is_bundle_license = false;
+			if ( $license->parent > 0 ) {
+				// Get parent license to check if it's a bundle.
+				$parent_license = \edd_software_licensing()->get_license( $license->parent );
+				if ( $parent_license && function_exists( 'edd_is_bundled_product' ) ) {
+					$is_bundle_license = edd_is_bundled_product( $parent_license->download_id );
+				}
+			}
+
 			$licenses_data[] = array(
 				'id'               => $license->ID,
 				'key'              => $license->license_key,
@@ -678,6 +688,7 @@ class Functions {
 				'price_id'         => $license->price_id,
 				'has_upgrades'     => $has_upgrades,
 				'parent_license_id' => $license->parent > 0 ? $license->parent : null,
+				'is_bundle_license' => $is_bundle_license,
 			);
 		}
 

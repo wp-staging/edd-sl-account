@@ -2,7 +2,7 @@ import { Card, CardHeader, CardTitle, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
-import { Key } from 'lucide-react';
+import { Key, Package } from 'lucide-react';
 import { useState } from 'react';
 import { useSelect, useDispatch } from '@wordpress/data';
 import { UpgradesDialog } from './UpgradesDialog';
@@ -91,8 +91,16 @@ export function LicenseCard({ license }) {
 
   return (
     <Card className="@container">
-      <CardHeader>
-        <CardTitle>{currentLicense.product_name}</CardTitle>
+      <CardHeader className="pb-0">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <CardTitle>{currentLicense.product_name}</CardTitle>
+          {currentLicense.is_bundle_license && (
+            <Badge variant="secondary" className="flex items-center gap-1">
+              <Package className="h-3 w-3" />
+              Bundle
+            </Badge>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* License Key */}

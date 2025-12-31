@@ -54,7 +54,14 @@ export function DashboardLayout() {
     if (path === '/') return 'products';
     if (path === '/licenses') return 'licenses';
     if (path === '/orders') return 'orders';
-    if (path === '/subscriptions') return 'subscriptions';
+    if (path === '/subscriptions') {
+      // If subscriptions tab doesn't exist, redirect to products.
+      if (!subscriptions || subscriptions.length === 0) {
+        navigate({ to: '/' });
+        return 'products';
+      }
+      return 'subscriptions';
+    }
     return 'products';
   };
 
@@ -68,6 +75,7 @@ export function DashboardLayout() {
     navigate({ to: routes[value] });
   };
 
+  // Build nav items, conditionally including subscriptions.
   const navItems = [
     {
       value: 'products',
@@ -87,13 +95,17 @@ export function DashboardLayout() {
       icon: ShoppingBag,
       route: '/orders',
     },
-    {
+  ];
+
+  // Only add subscriptions tab if there are subscriptions.
+  if (subscriptions && subscriptions.length > 0) {
+    navItems.push({
       value: 'subscriptions',
       label: 'Subscriptions',
       icon: CreditCard,
       route: '/subscriptions',
-    },
-  ];
+    });
+  }
 
   // Show loader while loading initial data.
   if (loading) {

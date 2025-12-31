@@ -143,7 +143,7 @@ export function LicenseCard({ license }) {
         <div className="text-sm">
           <span className="font-medium">Activations:</span>{' '}
           <span className="text-muted-foreground">
-            {currentLicense.activation_count} / {currentLicense.activation_limit}
+            {currentLicense.activation_count} / {currentLicense.activation_limit === 0 ? 'Unlimited' : currentLicense.activation_limit}
           </span>
         </div>
 

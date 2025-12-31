@@ -152,7 +152,7 @@ export function LicensesPopover({ productId, productName, disabled = false }) {
 
                       {/* Activation Count */}
                       <div className="text-xs text-muted-foreground">
-                        Activations: {license.activation_count} / {license.activation_limit}
+                        Activations: {license.activation_count} / {license.activation_limit === 0 ? 'Unlimited' : license.activation_limit}
                       </div>
 
                       {/* Expiration Date */}

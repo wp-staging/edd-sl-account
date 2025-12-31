@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name:     EDD SL Account
- * Plugin URI:      https://example.com/edd-sl-account
+ * Plugin URI:      https://dlxplugins.com/edd-sl-account
  * Description:     Account management for Easy Digital Downloads Software Licensing
- * Version:         1.0.1
- * Author:          Your Name
- * Author URI:      https://example.com
+ * Version:         1.0.5
+ * Author:          DLX Plugins
+* Author URI:      https://dlxplugins.com
  * Text Domain:     edd-sl-account
  *
  * @package         EDD_SL_Account
@@ -69,7 +69,7 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 			define( 'EDD_SL_ACCOUNT_NAME', 'EDD SL Account' );
 
 			// Plugin version.
-			define( 'EDD_SL_ACCOUNT_VER', '1.0.1' );
+			define( 'EDD_SL_ACCOUNT_VER', '1.0.5' );
 
 			// Plugin path.
 			define( 'EDD_SL_ACCOUNT_DIR', plugin_dir_path( __FILE__ ) );

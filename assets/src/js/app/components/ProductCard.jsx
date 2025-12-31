@@ -22,8 +22,8 @@ export function ProductCard({ product }) {
       <CardContent className="pt-6">
         <div className="flex flex-col @[400px]:flex-row items-start @[400px]:items-center justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-2">
-              <CardTitle>{product.name}</CardTitle>
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
+              <CardTitle className="mb-0">{product.name}</CardTitle>
               {isBundle && (
                 <Badge variant="secondary" className="flex items-center gap-1">
                   <Package className="h-3 w-3" />

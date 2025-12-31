@@ -43,22 +43,92 @@ class Functions {
 			return array();
 		}
 
-		// EDD function: Get all products the user has purchased.
-		$products = edd_get_users_purchased_products( $user_id, 'complete' );
+		// EDD function: Get customer by user ID.
+		$customer = edd_get_customer_by( 'user_id', $user_id );
 
-		if ( ! $products ) {
+		if ( ! $customer ) {
+			return array();
+		}
+
+		// EDD function: Get all orders for this customer.
+		$orders = edd_get_orders(
+			array(
+				'customer_id' => $customer->id,
+				'status__in'  => edd_get_complete_order_statuses(),
+				'number'      => 999,
+				'type'        => 'sale',
+			)
+		);
+
+		if ( empty( $orders ) ) {
 			return array();
 		}
 
 		$products_data         = array();
 		$processed_product_ids = array(); // Track processed products to avoid duplicates.
+		$all_product_ids       = array(); // Track all product IDs found in orders.
+		$bundled_product_ids   = array(); // Track products that are part of bundles.
 
-		foreach ( $products as $product ) {
-			$product_id = $product->ID;
+		// First pass: Collect all product IDs from orders and identify bundled products.
+		foreach ( $orders as $order ) {
+			// EDD function: Get all order items for this order.
+			$order_items = edd_get_order_items(
+				array(
+					'order_id' => $order->id,
+				)
+			);
 
-			// Skip if already processed (e.g., as a bundled product).
+			foreach ( $order_items as $order_item ) {
+				$product_id = $order_item->product_id;
+
+				// If it's a bundle, extract bundled products and mark them as bundled.
+				if ( function_exists( 'edd_is_bundled_product' ) && edd_is_bundled_product( $product_id ) ) {
+					$bundled_products = edd_get_bundled_products( $product_id, $order_item->price_id );
+					if ( ! empty( $bundled_products ) ) {
+						foreach ( $bundled_products as $bundle_item ) {
+							// EDD function: Extract product ID from bundle item.
+							$bundle_item_id = function_exists( 'edd_get_bundle_item_id' ) ? edd_get_bundle_item_id( $bundle_item ) : absint( explode( '_', $bundle_item )[0] );
+
+							// Mark this product as a bundled product.
+							if ( ! in_array( $bundle_item_id, $bundled_product_ids, true ) ) {
+								$bundled_product_ids[] = $bundle_item_id;
+							}
+
+							// Add to all product IDs list.
+							if ( ! in_array( $bundle_item_id, $all_product_ids, true ) ) {
+								$all_product_ids[] = $bundle_item_id;
+							}
+						}
+					}
+				}
+
+				// Add direct product to list (only if it's not a bundle, bundles are handled separately).
+				if ( ! in_array( $product_id, $all_product_ids, true ) ) {
+					$all_product_ids[] = $product_id;
+				}
+			}
+		}
+
+		// Second pass: Process each product.
+		foreach ( $all_product_ids as $product_id ) {
+			// Skip if already processed.
 			if ( in_array( $product_id, $processed_product_ids, true ) ) {
 				continue;
+			}
+
+			// Skip direct purchases if this product is also part of a bundle.
+			// We'll show it as a bundled product instead.
+			if ( in_array( $product_id, $bundled_product_ids, true ) ) {
+				// Check if it's also a bundle itself (bundle can contain other bundles).
+				$is_bundle = false;
+				if ( function_exists( 'edd_is_bundled_product' ) && edd_is_bundled_product( $product_id ) ) {
+					$is_bundle = true;
+				}
+
+				// Only skip if it's NOT a bundle itself (if it's a bundle, we still want to show it).
+				if ( ! $is_bundle ) {
+					continue; // Skip this direct purchase, it will be shown as a bundled product.
+				}
 			}
 
 			// Check if this product is a bundle.
@@ -66,7 +136,7 @@ class Functions {
 			$bundled_products = array();
 			if ( function_exists( 'edd_is_bundled_product' ) && edd_is_bundled_product( $product_id ) ) {
 				$is_bundle = true;
-				// EDD function: Get bundled product IDs.
+				// EDD function: Get bundled product IDs (without price_id to get all variations).
 				$bundled_products = edd_get_bundled_products( $product_id );
 			}
 
@@ -128,7 +198,7 @@ class Functions {
 				foreach ( $bundled_products as $bundled_product_id ) {
 					// Parse bundled product ID (format: "ID" or "ID_priceID").
 					$bundled_id_parts = explode( '_', $bundled_product_id );
-					$bundled_id       = absint( $bundled_id_parts[0] );
+					$bundled_id     = absint( $bundled_id_parts[0] );
 
 					// Skip if already processed.
 					if ( in_array( $bundled_id, $processed_product_ids, true ) ) {
@@ -412,12 +482,13 @@ class Functions {
 								// EDD function: Extract price ID from bundle item (may be null for products without variations).
 								$bundle_item_price_id = function_exists( 'edd_get_bundle_item_price_id' ) ? edd_get_bundle_item_price_id( $bundle_item ) : ( isset( explode( '_', $bundle_item )[1] ) ? absint( explode( '_', $bundle_item )[1] ) : null );
 								if ( null === $bundle_item_price_id ) {
-									$bundle_item_price_id = 0;
+									$bundle_item_price_id = false;
 								}
 
 								$bundle_order_items[] = array(
 									'order'                => $order,
 									'bundle_order_item'    => $order_item,
+									'bundle_item'          => $bundle_item, // Store the bundle item string (e.g., "13" or "13_2").
 									'bundle_item_id'       => $bundle_item_id,
 									'bundle_item_price_id' => $bundle_item_price_id,
 								);
@@ -476,10 +547,12 @@ class Functions {
 
 			$latest                = $bundle_order_items[0];
 			$bundle_order_item     = $latest['bundle_order_item'];
+			$bundle_item           = $latest['bundle_item']; // Bundle item string (e.g., "13" or "13_2").
+			$bundle_item_id        = $latest['bundle_item_id'];
 			$bundle_item_price_id  = $latest['bundle_item_price_id'];
 			$order                 = $latest['order'];
 
-			// EDD function: Get download files for the bundled product using original product ID.
+			// EDD function: Get download files for the bundled product using extracted product ID.
 			$files = edd_get_download_files( $bundle_item_id, $bundle_item_price_id );
 
 			if ( ! empty( $files ) ) {
@@ -487,13 +560,14 @@ class Functions {
 				$file_key  = $file_keys[0];
 
 				// EDD function: Get download URL for bundled product.
-				// Pass bundle order item, but use original product ID and extracted price ID.
+				// Pass order object, bundle item string, price ID, and bundle order item.
+				// This matches how EDD generates URLs for bundled products.
 				$download_url = edd_get_download_file_url(
-					$bundle_order_item,
+					$order,
 					$order->email,
 					$file_key,
-					$product_id,
-					false,
+					$bundle_item,
+					$bundle_item_price_id,
 					$bundle_order_item
 				);
 
@@ -539,9 +613,28 @@ class Functions {
 		$licenses_data = array();
 
 		foreach ( $licenses as $license ) {
-			// Skip child licenses in the main list (they're included in parent).
-			if ( $license->parent > 0 ) {
+			// Skip parent licenses that are bundles (we only want to show child licenses for bundles).
+			if ( $license->parent <= 0 && function_exists( 'edd_is_bundled_product' ) && edd_is_bundled_product( $license->download_id ) ) {
 				continue;
+			}
+
+			// For child licenses, check if parent is a bundle.
+			// If so, include the child license (it's for a bundled product).
+			// Otherwise, skip child licenses (they're included in parent).
+			if ( $license->parent > 0 ) {
+				// Get parent license to check if it's a bundle.
+				$parent_license = \edd_software_licensing()->get_license( $license->parent );
+				if ( $parent_license && function_exists( 'edd_is_bundled_product' ) ) {
+					$is_parent_bundle = edd_is_bundled_product( $parent_license->download_id );
+					if ( ! $is_parent_bundle ) {
+						// Parent is not a bundle, skip this child license.
+						continue;
+					}
+					// Parent is a bundle, include this child license (it's for a bundled product).
+				} else {
+					// Can't determine parent type, skip child license to be safe.
+					continue;
+				}
 			}
 
 			$expiration      = $license->expiration;
@@ -565,8 +658,10 @@ class Functions {
 
 			// Check if license has available upgrades.
 			// EDD Software Licensing function: Check if license has available upgrade paths.
+			// Note: Child licenses typically don't have upgrades, but check anyway.
 			$has_upgrades = false;
-			if ( function_exists( 'edd_sl_license_has_upgrades' ) ) {
+			if ( function_exists( 'edd_sl_license_has_upgrades' ) && $license->parent <= 0 ) {
+				// Only check upgrades for parent licenses (child licenses don't have upgrades).
 				$has_upgrades = edd_sl_license_has_upgrades( $license->ID );
 			}
 
@@ -582,6 +677,7 @@ class Functions {
 				'product_name'     => $product_name,
 				'price_id'         => $license->price_id,
 				'has_upgrades'     => $has_upgrades,
+				'parent_license_id' => $license->parent > 0 ? $license->parent : null,
 			);
 		}
 

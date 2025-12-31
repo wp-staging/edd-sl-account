@@ -1,11 +1,15 @@
 import { Card, CardTitle, CardContent } from './ui/card';
 import { Button } from './ui/button';
-import { Download } from 'lucide-react';
+import { Badge } from './ui/badge';
+import { Download, Package } from 'lucide-react';
 import { LicensesPopover } from './LicensesPopover';
 
 export function ProductCard({ product }) {
   const licenseCount = product.license_count || 0;
   const hasLicenses = licenseCount > 0;
+  const isBundle = product.is_bundle || false;
+  const isBundledProduct = product.is_bundled_product || false;
+  const parentBundleName = product.parent_bundle_name || null;
 
   const handleDownload = () => {
     if (product.download_url) {
@@ -18,7 +22,20 @@ export function ProductCard({ product }) {
       <CardContent className="pt-6">
         <div className="flex flex-col @[400px]:flex-row items-start @[400px]:items-center justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <CardTitle className="mb-2">{product.name}</CardTitle>
+            <div className="flex items-center gap-2 mb-2">
+              <CardTitle>{product.name}</CardTitle>
+              {isBundle && (
+                <Badge variant="secondary" className="flex items-center gap-1">
+                  <Package className="h-3 w-3" />
+                  Bundle
+                </Badge>
+              )}
+              {isBundledProduct && (
+                <Badge variant="outline" className="text-xs">
+                  Part of {parentBundleName}
+                </Badge>
+              )}
+            </div>
             {/* Status/Purchase info */}
             <p className="text-sm text-muted-foreground">
               {product.has_subscription && product.subscription_purchase_date

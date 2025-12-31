@@ -50,50 +50,151 @@ class Functions {
 			return array();
 		}
 
-		$products_data = array();
+		$products_data         = array();
+		$processed_product_ids = array(); // Track processed products to avoid duplicates.
 
 		foreach ( $products as $product ) {
 			$product_id = $product->ID;
+
+			// Skip if already processed (e.g., as a bundled product).
+			if ( in_array( $product_id, $processed_product_ids, true ) ) {
+				continue;
+			}
+
+			// Check if this product is a bundle.
+			$is_bundle        = false;
+			$bundled_products = array();
+			if ( function_exists( 'edd_is_bundled_product' ) && edd_is_bundled_product( $product_id ) ) {
+				$is_bundle = true;
+				// EDD function: Get bundled product IDs.
+				$bundled_products = edd_get_bundled_products( $product_id );
+			}
 
 			// Local method: Get license summary for this product.
 			$license_summary = self::get_license_summary( $product_id, $user_id );
 
 			// Only show products that have at least one active license.
 			if ( empty( $license_summary['total'] ) || $license_summary['total'] < 1 || $license_summary['expired'] === $license_summary['total'] ) {
+				// If it's a bundle, still check bundled products.
+				if ( $is_bundle && ! empty( $bundled_products ) ) {
+					// Process bundled products even if bundle itself has no licenses.
+					foreach ( $bundled_products as $bundled_product_id ) {
+						// Parse bundled product ID (format: "ID" or "ID_priceID").
+						$bundled_id_parts = explode( '_', $bundled_product_id );
+						$bundled_id       = absint( $bundled_id_parts[0] );
+
+						// Skip if already processed.
+						if ( in_array( $bundled_id, $processed_product_ids, true ) ) {
+							continue;
+						}
+
+						// Get license summary for bundled product.
+						$bundled_license_summary = self::get_license_summary( $bundled_id, $user_id );
+
+						// Only include if it has at least one active license.
+						if ( ! empty( $bundled_license_summary['total'] ) && $bundled_license_summary['total'] >= 1 && $bundled_license_summary['expired'] !== $bundled_license_summary['total'] ) {
+							$bundled_product_data                       = self::build_product_data( $bundled_id, $user_id, $bundled_license_summary );
+							$bundled_product_data['is_bundled_product'] = true;
+							$bundled_product_data['parent_bundle_id']   = $product_id;
+							$bundled_product_data['parent_bundle_name'] = get_the_title( $product_id );
+							$products_data[]                            = $bundled_product_data;
+							$processed_product_ids[]                    = $bundled_id;
+						}
+					}
+				}
 				continue;
 			}
 
-			// Local method: Get the most relevant download URL.
-			$download_url = self::get_download_url( $product_id, $user_id );
-
-			// Local method: Get subscription info if EDD Recurring is active.
-			$subscription_info = self::get_subscription_info( $product_id, $user_id );
-
-			// Get product version if EDD Software Licensing is active.
-			$version = null;
-			if ( function_exists( 'edd_software_licensing' ) ) {
-				// EDD Software Licensing function: Get download version.
-				$version = edd_software_licensing()->get_download_version( $product_id );
+			// Build product data for the bundle or regular product.
+			$product_data              = self::build_product_data( $product_id, $user_id, $license_summary );
+			$product_data['is_bundle'] = $is_bundle;
+			if ( $is_bundle ) {
+				$product_data['bundled_product_ids'] = array_map(
+					'absint',
+					array_map(
+						function ( $id ) {
+							$parts = explode( '_', $id );
+							return $parts[0];
+						},
+						$bundled_products
+					)
+				);
 			}
+			$products_data[]         = $product_data;
+			$processed_product_ids[] = $product_id;
 
-			$products_data[] = array(
-				'id'                         => $product_id,
-				'name'                       => get_the_title( $product_id ), // WordPress core function.
-				'slug'                       => $product->post_name,
-				'download_id'                => $product_id,
-				'license_count'              => $license_summary['total'],
-				'active_license_count'       => $license_summary['active'],
-				'expired_license_count'      => $license_summary['expired'],
-				'download_url'               => esc_url_raw( $download_url ),
-				'has_subscription'           => ! empty( $subscription_info ),
-				'subscription_id'            => $subscription_info['id'] ?? null,
-				'subscription_status'        => $subscription_info['status'] ?? null,
-				'subscription_purchase_date' => $subscription_info['purchase_date'] ?? null,
-				'version'                    => $version,
-			);
+			// If it's a bundle, also add bundled products that have licenses.
+			if ( $is_bundle && ! empty( $bundled_products ) ) {
+				foreach ( $bundled_products as $bundled_product_id ) {
+					// Parse bundled product ID (format: "ID" or "ID_priceID").
+					$bundled_id_parts = explode( '_', $bundled_product_id );
+					$bundled_id       = absint( $bundled_id_parts[0] );
+
+					// Skip if already processed.
+					if ( in_array( $bundled_id, $processed_product_ids, true ) ) {
+						continue;
+					}
+
+					// Get license summary for bundled product.
+					$bundled_license_summary = self::get_license_summary( $bundled_id, $user_id );
+
+					// Only include if it has at least one active license.
+					if ( ! empty( $bundled_license_summary['total'] ) && $bundled_license_summary['total'] >= 1 && $bundled_license_summary['expired'] !== $bundled_license_summary['total'] ) {
+						$bundled_product_data                       = self::build_product_data( $bundled_id, $user_id, $bundled_license_summary );
+						$bundled_product_data['is_bundled_product'] = true;
+						$bundled_product_data['parent_bundle_id']   = $product_id;
+						$bundled_product_data['parent_bundle_name'] = get_the_title( $product_id );
+						$products_data[]                            = $bundled_product_data;
+						$processed_product_ids[]                    = $bundled_id;
+					}
+				}
+			}
 		}
 
 		return $products_data;
+	}
+
+	/**
+	 * Build product data array for a given product.
+	 *
+	 * @since 1.0.0
+	 * @param int   $product_id      Product ID.
+	 * @param int   $user_id         User ID.
+	 * @param array $license_summary  License summary data.
+	 * @return array Product data array.
+	 */
+	private static function build_product_data( $product_id, $user_id, $license_summary ) {
+		// Local method: Get the most relevant download URL.
+		$download_url = self::get_download_url( $product_id, $user_id );
+
+		// Local method: Get subscription info if EDD Recurring is active.
+		$subscription_info = self::get_subscription_info( $product_id, $user_id );
+
+		// Get product version if EDD Software Licensing is active.
+		$version = null;
+		if ( function_exists( 'edd_software_licensing' ) ) {
+			// EDD Software Licensing function: Get download version.
+			$version = edd_software_licensing()->get_download_version( $product_id );
+		}
+
+		// Get product post object for slug.
+		$product_post = get_post( $product_id );
+
+		return array(
+			'id'                         => $product_id,
+			'name'                       => get_the_title( $product_id ), // WordPress core function.
+			'slug'                       => $product_post ? $product_post->post_name : '',
+			'download_id'                => $product_id,
+			'license_count'              => $license_summary['total'],
+			'active_license_count'       => $license_summary['active'],
+			'expired_license_count'      => $license_summary['expired'],
+			'download_url'               => esc_url_raw( $download_url ),
+			'has_subscription'           => ! empty( $subscription_info ),
+			'subscription_id'            => $subscription_info['id'] ?? null,
+			'subscription_status'        => $subscription_info['status'] ?? null,
+			'subscription_purchase_date' => $subscription_info['purchase_date'] ?? null,
+			'version'                    => $version,
+		);
 	}
 
 	/**
@@ -271,7 +372,7 @@ class Functions {
 			return false;
 		}
 
-		// EDD function: Get orders that contain this product.
+		// EDD function: Get orders for this customer.
 		$orders = edd_get_orders(
 			array(
 				'customer_id' => $customer->id,
@@ -282,27 +383,53 @@ class Functions {
 		);
 
 		$product_order_items = array();
+		$bundle_order_items   = array();
 
 		foreach ( $orders as $order ) {
-			// EDD function: Check if this order contains the product.
+			// EDD function: Get all order items for this order.
 			$order_items = edd_get_order_items(
 				array(
-					'order_id'   => $order->id,
-					'product_id' => $product_id,
+					'order_id' => $order->id,
 				)
 			);
 
-			if ( ! empty( $order_items ) ) {
-				// Store order item with order for sorting.
-				foreach ( $order_items as $order_item ) {
+			foreach ( $order_items as $order_item ) {
+				// Check if this order item is for the product directly.
+				if ( (int) $order_item->product_id === (int) $product_id ) {
 					$product_order_items[] = array(
 						'order'      => $order,
 						'order_item' => $order_item,
 					);
+				} elseif ( function_exists( 'edd_is_bundled_product' ) && edd_is_bundled_product( $order_item->product_id ) ) {
+					// Check if this order item is a bundle that contains the product.
+					$bundled_products = edd_get_bundled_products( $order_item->product_id, $order_item->price_id );
+					if ( ! empty( $bundled_products ) ) {
+						foreach ( $bundled_products as $bundle_item ) {
+							// EDD function: Extract product ID from bundle item.
+							$bundle_item_id = function_exists( 'edd_get_bundle_item_id' ) ? edd_get_bundle_item_id( $bundle_item ) : absint( explode( '_', $bundle_item )[0] );
+
+							if ( (int) $bundle_item_id === (int) $product_id ) {
+								// EDD function: Extract price ID from bundle item (may be null for products without variations).
+								$bundle_item_price_id = function_exists( 'edd_get_bundle_item_price_id' ) ? edd_get_bundle_item_price_id( $bundle_item ) : ( isset( explode( '_', $bundle_item )[1] ) ? absint( explode( '_', $bundle_item )[1] ) : null );
+								if ( null === $bundle_item_price_id ) {
+									$bundle_item_price_id = 0;
+								}
+
+								$bundle_order_items[] = array(
+									'order'                => $order,
+									'bundle_order_item'    => $order_item,
+									'bundle_item_id'       => $bundle_item_id,
+									'bundle_item_price_id' => $bundle_item_price_id,
+								);
+								break; // Found in this bundle, no need to check other bundled products.
+							}
+						}
+					}
 				}
 			}
 		}
 
+		// First, try direct product purchases.
 		if ( ! empty( $product_order_items ) ) {
 			// Sort by date created, newest first.
 			usort(
@@ -325,11 +452,49 @@ class Functions {
 				$file_key  = $file_keys[0];
 
 				// EDD function: Get download URL using the order item object.
-				// First parameter: Order_Item object, second: email, third: filekey.
 				$download_url = edd_get_download_file_url(
 					$order_item,
 					$order->email,
 					$file_key
+				);
+
+				if ( $download_url ) {
+					return $download_url;
+				}
+			}
+		}
+
+		// Second, try bundled product purchases.
+		if ( ! empty( $bundle_order_items ) ) {
+			// Sort by date created, newest first.
+			usort(
+				$bundle_order_items,
+				function ( $a, $b ) {
+					return strtotime( $b['order']->date_created ) - strtotime( $a['order']->date_created );
+				}
+			);
+
+			$latest                = $bundle_order_items[0];
+			$bundle_order_item     = $latest['bundle_order_item'];
+			$bundle_item_price_id  = $latest['bundle_item_price_id'];
+			$order                 = $latest['order'];
+
+			// EDD function: Get download files for the bundled product using original product ID.
+			$files = edd_get_download_files( $bundle_item_id, $bundle_item_price_id );
+
+			if ( ! empty( $files ) ) {
+				$file_keys = array_keys( $files );
+				$file_key  = $file_keys[0];
+
+				// EDD function: Get download URL for bundled product.
+				// Pass bundle order item, but use original product ID and extracted price ID.
+				$download_url = edd_get_download_file_url(
+					$bundle_order_item,
+					$order->email,
+					$file_key,
+					$product_id,
+					false,
+					$bundle_order_item
 				);
 
 				if ( $download_url ) {

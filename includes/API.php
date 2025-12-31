@@ -58,6 +58,22 @@ class API {
 
 		register_rest_route(
 			'edd-sl-account/v1',
+			'/bundles/(?P<id>\d+)/licenses',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_bundle_licenses' ),
+				'permission_callback' => array( $this, 'check_user_permission' ),
+				'args'                => array(
+					'id' => array(
+						'required' => true,
+						'type'     => 'integer',
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			'edd-sl-account/v1',
 			'/licenses/(?P<id>\d+)/activations',
 			array(
 				'methods'             => 'GET',
@@ -334,7 +350,7 @@ class API {
 		// Merge direct licenses with bundle child licenses.
 		$all_licenses_to_process = array_merge( $licenses, $bundle_child_licenses );
 
-		$formatted_licenses = array();
+		$formatted_licenses    = array();
 		$processed_license_ids = array(); // Track processed licenses to avoid duplicates.
 
 		foreach ( $all_licenses_to_process as $license ) {
@@ -396,6 +412,225 @@ class API {
 		return rest_ensure_response(
 			array(
 				'licenses' => $formatted_licenses,
+			)
+		);
+	}
+
+	/**
+	 * Get licenses for all products in a bundle.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_bundle_licenses( $request ) {
+		$bundle_id = absint( $request->get_param( 'id' ) );
+		// WordPress core function.
+		$user_id = get_current_user_id();
+
+		if ( ! $user_id ) {
+			return new \WP_Error(
+				'unauthorized',
+				'User not logged in.',
+				array( 'status' => 401 )
+			);
+		}
+
+		// EDD function: Verify user has purchased the bundle.
+		$has_access = edd_has_user_purchased( $user_id, $bundle_id );
+
+		if ( ! $has_access ) {
+			return new \WP_Error(
+				'forbidden',
+				'User does not have access to this bundle.',
+				array( 'status' => 403 )
+			);
+		}
+
+		// Check if bundle product exists and is actually a bundle.
+		if ( ! function_exists( 'edd_is_bundled_product' ) || ! edd_is_bundled_product( $bundle_id ) ) {
+			return new \WP_Error(
+				'invalid',
+				'Product is not a bundle.',
+				array( 'status' => 400 )
+			);
+		}
+
+		// Check if EDD Software Licensing is active.
+		if ( ! function_exists( 'edd_software_licensing' ) ) {
+			return rest_ensure_response(
+				array(
+					'success'  => true,
+					'licenses' => array(),
+				)
+			);
+		}
+
+		// Get bundled product IDs from user's orders to get correct price variations.
+		$customer            = edd_get_customer_by( 'user_id', $user_id );
+		$bundled_product_ids = array();
+
+		if ( $customer ) {
+			// EDD function: Get orders for this customer.
+			$orders = edd_get_orders(
+				array(
+					'customer_id' => $customer->id,
+					'status__in'  => edd_get_complete_order_statuses(),
+					'number'      => 999,
+					'type'        => 'sale',
+				)
+			);
+
+			foreach ( $orders as $order ) {
+				// EDD function: Get all order items for this order.
+				$order_items = edd_get_order_items(
+					array(
+						'order_id' => $order->id,
+					)
+				);
+
+				foreach ( $order_items as $order_item ) {
+					// Check if this order item is the bundle we're looking for.
+					if ( (int) $order_item->product_id === (int) $bundle_id ) {
+						// Get bundled products for this specific bundle purchase.
+						$bundled_products = edd_get_bundled_products( $order_item->product_id, $order_item->price_id );
+						if ( ! empty( $bundled_products ) ) {
+							foreach ( $bundled_products as $bundle_item ) {
+								// EDD function: Extract product ID from bundle item.
+								$bundle_item_id = function_exists( 'edd_get_bundle_item_id' ) ? edd_get_bundle_item_id( $bundle_item ) : absint( explode( '_', $bundle_item )[0] );
+
+								if ( ! in_array( $bundle_item_id, $bundled_product_ids, true ) ) {
+									$bundled_product_ids[] = $bundle_item_id;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// If no bundled products found from orders, try to get them directly from the bundle.
+		if ( empty( $bundled_product_ids ) ) {
+			$bundled_products = edd_get_bundled_products( $bundle_id );
+			if ( ! empty( $bundled_products ) ) {
+				foreach ( $bundled_products as $bundle_item ) {
+					$bundle_item_id = function_exists( 'edd_get_bundle_item_id' ) ? edd_get_bundle_item_id( $bundle_item ) : absint( explode( '_', $bundle_item )[0] );
+					if ( ! in_array( $bundle_item_id, $bundled_product_ids, true ) ) {
+						$bundled_product_ids[] = $bundle_item_id;
+					}
+				}
+			}
+		}
+
+		if ( empty( $bundled_product_ids ) ) {
+			return rest_ensure_response(
+				array(
+					'success'  => true,
+					'licenses' => array(),
+				)
+			);
+		}
+
+		// Get all licenses for the user to find bundle parent licenses.
+		// Similar to get_product_licenses, we need to search all licenses to find bundle parents.
+		$all_licenses = edd_software_licensing()->get_license_keys_of_user(
+			$user_id,
+			0, // All products.
+			'any',
+			true // Include child licenses.
+		);
+
+		// Find bundle parent licenses for this specific bundle.
+		$bundle_parent_license_ids = array();
+		foreach ( $all_licenses as $license ) {
+			// Check if this is a parent license for the bundle we're looking for.
+			if ( $license->parent <= 0 && (int) $license->download_id === (int) $bundle_id ) {
+				// Verify it's actually a bundle.
+				if ( function_exists( 'edd_is_bundled_product' ) && edd_is_bundled_product( $license->download_id ) ) {
+					$bundle_parent_license_ids[] = $license->ID;
+				}
+			}
+		}
+
+		// Get child licenses from bundle parent licenses, grouped by product.
+		$bundle_child_licenses_by_product = array();
+		foreach ( $bundle_parent_license_ids as $parent_license_id ) {
+			$parent_license = \edd_software_licensing()->get_license( $parent_license_id );
+			if ( $parent_license ) {
+				$child_licenses = $parent_license->get_child_licenses();
+				if ( ! empty( $child_licenses ) ) {
+					foreach ( $child_licenses as $child_license ) {
+						$child_product_id = (int) $child_license->download_id;
+						// Only include child licenses for bundled products.
+						$bundle_child_licenses_by_product[ $child_product_id ][] = $child_license;
+					}
+				}
+			}
+		}
+
+		// Format licenses for each bundled product.
+		$grouped_licenses = array();
+		foreach ( $bundled_product_ids as $bundled_product_id ) {
+			$formatted_licenses    = array();
+			$processed_license_ids = array();
+
+			// Only process child licenses from this bundle (not all licenses for the product).
+			if ( isset( $bundle_child_licenses_by_product[ $bundled_product_id ] ) ) {
+				foreach ( $bundle_child_licenses_by_product[ $bundled_product_id ] as $license ) {
+					// Skip if already processed.
+					if ( in_array( $license->ID, $processed_license_ids, true ) ) {
+						continue;
+					}
+
+					// Child licenses from bundle parents are already verified to belong to this bundle.
+					// No need for additional verification since we got them directly from the bundle parent.
+
+					$expiration      = $license->expiration;
+					$expiration_date = null;
+
+					if ( $expiration && ! $license->is_lifetime ) {
+						$expiration_date = gmdate( 'Y-m-d', $expiration );
+					}
+
+					$formatted_licenses[] = array(
+						'id'                => $license->ID,
+						'key'               => $license->license_key,
+						'status'            => $license->status,
+						'activation_count'  => $license->activation_count,
+						'activation_limit'  => $license->activation_limit,
+						'expiration_date'   => $expiration_date,
+						'is_lifetime'       => $license->is_lifetime,
+						'product_id'        => $license->download_id,
+						'product_name'      => get_the_title( $license->download_id ), // WordPress core function.
+						'parent_license_id' => $license->parent > 0 ? $license->parent : null,
+					);
+
+					$processed_license_ids[] = $license->ID;
+				}
+			}
+
+			// Only add product group if it has licenses.
+			if ( ! empty( $formatted_licenses ) ) {
+				$product_name       = get_the_title( $bundled_product_id ); // WordPress core function.
+				$grouped_licenses[] = array(
+					'product_id'   => $bundled_product_id,
+					'product_name' => $product_name,
+					'licenses'     => $formatted_licenses,
+				);
+			}
+		}
+
+		// Sort groups alphabetically by product name.
+		usort(
+			$grouped_licenses,
+			function ( $a, $b ) {
+				return strcasecmp( $a['product_name'], $b['product_name'] );
+			}
+		);
+
+		return rest_ensure_response(
+			array(
+				'success'  => true,
+				'licenses' => $grouped_licenses,
 			)
 		);
 	}

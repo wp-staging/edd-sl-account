@@ -221,5 +221,31 @@ export const apiService = {
 
     return response.json();
   },
+
+  /**
+   * Get licenses for all products in a bundle.
+   *
+   * @param {number} bundleId Bundle product ID.
+   * @returns {Promise<Object>} Bundle licenses data grouped by product.
+   */
+  async getBundleLicenses(bundleId) {
+    const response = await fetch(`${API_BASE}/bundles/${bundleId}/licenses`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-WP-Nonce': API_NONCE,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        error.message || `Failed to load bundle licenses: ${response.statusText}`
+      );
+    }
+
+    return response.json();
+  },
 };
 

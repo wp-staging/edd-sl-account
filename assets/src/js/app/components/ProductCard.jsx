@@ -3,6 +3,7 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Download, Package } from 'lucide-react';
 import { LicensesPopover } from './LicensesPopover';
+import { BundledLicensesModal } from './BundledLicensesModal';
 
 export function ProductCard({ product }) {
   const licenseCount = product.license_count || 0;
@@ -59,11 +60,20 @@ export function ProductCard({ product }) {
 
             {/* License Summary - Always visible, grayed out if no licenses */}
             <div className={`${!hasLicenses ? 'opacity-50' : ''} w-full @[400px]:w-auto`}>
-              <LicensesPopover 
-                productId={product.id} 
-                productName={product.name}
-                disabled={!hasLicenses}
-              />
+              {isBundle ? (
+                <BundledLicensesModal
+                  bundleId={product.id}
+                  bundleName={product.name}
+                  bundledProductIds={product.bundled_product_ids || []}
+                  disabled={!hasLicenses}
+                />
+              ) : (
+                <LicensesPopover 
+                  productId={product.id} 
+                  productName={product.name}
+                  disabled={!hasLicenses}
+                />
+              )}
             </div>
           </div>
         </div>

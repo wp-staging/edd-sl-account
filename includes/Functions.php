@@ -166,7 +166,7 @@ class Functions {
 							$bundled_product_data                       = self::build_product_data( $bundled_id, $user_id, $bundled_license_summary );
 							$bundled_product_data['is_bundled_product'] = true;
 							$bundled_product_data['parent_bundle_id']   = $product_id;
-							$bundled_product_data['parent_bundle_name'] = get_the_title( $product_id );
+							$bundled_product_data['parent_bundle_name'] = html_entity_decode( get_the_title( $product_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 							$products_data[]                            = $bundled_product_data;
 							$processed_product_ids[]                    = $bundled_id;
 						}
@@ -213,7 +213,7 @@ class Functions {
 						$bundled_product_data                       = self::build_product_data( $bundled_id, $user_id, $bundled_license_summary );
 						$bundled_product_data['is_bundled_product'] = true;
 						$bundled_product_data['parent_bundle_id']   = $product_id;
-						$bundled_product_data['parent_bundle_name'] = get_the_title( $product_id );
+						$bundled_product_data['parent_bundle_name'] = html_entity_decode( get_the_title( $product_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 						$products_data[]                            = $bundled_product_data;
 						$processed_product_ids[]                    = $bundled_id;
 					}
@@ -252,7 +252,7 @@ class Functions {
 
 		return array(
 			'id'                         => $product_id,
-			'name'                       => get_the_title( $product_id ), // WordPress core function.
+			'name'                       => html_entity_decode( get_the_title( $product_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), // WordPress core function: Decode HTML entities.
 			'slug'                       => $product_post ? $product_post->post_name : '',
 			'download_id'                => $product_id,
 			'license_count'              => $license_summary['total'],
@@ -644,17 +644,8 @@ class Functions {
 				$expiration_date = date( 'Y-m-d', $expiration );
 			}
 
-			// Get product name with price variation if applicable.
-			$product_name = get_the_title( $license->download_id ); // WordPress core function.
-
-			// If there's a price_id, append the price variation name.
-			if ( ! empty( $license->price_id ) && edd_has_variable_prices( $license->download_id ) ) {
-				$prices = edd_get_variable_prices( $license->download_id );
-				if ( isset( $prices[ $license->price_id ] ) ) {
-					$price_name    = $prices[ $license->price_id ]['name'];
-					$product_name .= ' - ' . $price_name;
-				}
-			}
+			// Get product name (without price variation name).
+			$product_name = html_entity_decode( get_the_title( $license->download_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ); // WordPress core function: Decode HTML entities.
 
 			// Check if license has available upgrades.
 			// EDD Software Licensing function: Check if license has available upgrade paths.
@@ -833,7 +824,7 @@ class Functions {
 		foreach ( $subscriptions as $subscription ) {
 			// Get product name.
 			$product_id   = $subscription->product_id;
-			$product_name = get_the_title( $product_id );
+			$product_name = html_entity_decode( get_the_title( $product_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
 			// Get price ID if available.
 			$price_id = isset( $subscription->price_id ) ? $subscription->price_id : null;

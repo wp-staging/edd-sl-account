@@ -194,12 +194,20 @@ export const apiService = {
    *
    * @param {number} subscriptionId Subscription ID.
    * @param {string} redirectUrl Optional redirect URL after cancellation.
+   * @param {string} cancellationReason Optional cancellation reason code.
+   * @param {string} customReason Optional custom cancellation reason text.
    * @returns {Promise<Object>} Cancellation URL.
    */
-  async getSubscriptionCancelUrl(subscriptionId, redirectUrl = null) {
+  async getSubscriptionCancelUrl(subscriptionId, redirectUrl = null, cancellationReason = null, customReason = null) {
     const body = {};
     if (redirectUrl) {
       body.redirect_url = redirectUrl;
+    }
+    if (cancellationReason) {
+      body.cancellation_reason = cancellationReason;
+    }
+    if (customReason) {
+      body.custom_reason = customReason;
     }
 
     const response = await fetch(`${API_BASE}/subscriptions/${subscriptionId}/cancel-url`, {

@@ -3,7 +3,7 @@
  * Plugin Name:     EDD SL Account
  * Plugin URI:      https://dlxplugins.com/edd-sl-account
  * Description:     Account management for Easy Digital Downloads Software Licensing
- * Version:         1.0.5
+ * Version:         1.0.9
  * Author:          DLX Plugins
 * Author URI:      https://dlxplugins.com
  * Text Domain:     edd-sl-account
@@ -69,7 +69,7 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 			define( 'EDD_SL_ACCOUNT_NAME', 'EDD SL Account' );
 
 			// Plugin version.
-			define( 'EDD_SL_ACCOUNT_VER', '1.0.5' );
+			define( 'EDD_SL_ACCOUNT_VER', '1.0.9' );
 
 			// Plugin path.
 			define( 'EDD_SL_ACCOUNT_DIR', plugin_dir_path( __FILE__ ) );
@@ -101,6 +101,10 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 			add_action( 'rest_api_init', array( $this, 'register_api_routes' ) );
 			// Handle redirect after subscription cancellation.
 			add_filter( 'edd_recurring_cancellation_redirect', array( $this, 'handle_cancellation_redirect' ), 10, 2 );
+			// Capture subscription ID when cancellation happens.
+			add_action( 'edd_subscription_cancelled', array( $this, 'capture_cancelling_subscription' ), 5, 2 );
+			// Append cancellation reason to cancellation email.
+			add_filter( 'edd_recurring_subscription_cancelled_message', array( $this, 'append_cancellation_reason_to_email' ), 10, 1 );
 		}
 
 		/**
@@ -187,6 +191,84 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 			}
 
 			return $redirect;
+		}
+
+		/**
+		 * Store subscription ID when cancellation happens.
+		 *
+		 * @var int|null
+		 */
+		private static $cancelling_subscription_id = null;
+
+		/**
+		 * Append cancellation reason to cancellation email.
+		 *
+		 * @param string $message Email message.
+		 * @return string Modified email message with cancellation reason.
+		 */
+		public function append_cancellation_reason_to_email( $message ) {
+			// Get subscription ID from static variable set by action hook.
+			$subscription_id = self::$cancelling_subscription_id;
+			if ( ! $subscription_id || ! class_exists( 'EDD_Subscription' ) ) {
+				return $message;
+			}
+
+			// Get subscription object.
+			$subscription = new \EDD_Subscription( $subscription_id );
+			if ( ! $subscription || ! $subscription->id ) {
+				return $message;
+			}
+
+			// Get order ID from subscription.
+			$order_id = $subscription->parent_payment_id;
+			if ( ! $order_id ) {
+				return $message;
+			}
+
+			// Get cancellation reason from order meta.
+			$cancellation_reason = edd_get_order_meta( $order_id, '_edd_sl_account_cancellation_reason', true );
+			if ( empty( $cancellation_reason ) ) {
+				return $message;
+			}
+
+			// Map reason codes to human-readable text.
+			$reason_labels = array(
+				'no-longer-need'       => __( 'I no longer need the product.', 'edd-sl-account' ),
+				'not-working'          => __( "The product isn't working for me.", 'edd-sl-account' ),
+				'support-unresponsive' => __( "Documentation or support wasn't responsive.", 'edd-sl-account' ),
+				'too-expensive'        => __( 'Product is too expensive.', 'edd-sl-account' ),
+				'other'                => __( 'Other', 'edd-sl-account' ),
+			);
+
+			$reason_text = isset( $reason_labels[ $cancellation_reason ] ) ? $reason_labels[ $cancellation_reason ] : $cancellation_reason;
+
+			// Get custom reason if "other" was selected.
+			$custom_reason = '';
+			if ( 'other' === $cancellation_reason ) {
+				$custom_reason = edd_get_order_meta( $order_id, '_edd_sl_account_cancellation_custom_reason', true );
+			}
+
+			// Build reason text.
+			$reason_section = "\n\n" . __( 'Cancellation Reason:', 'edd-sl-account' ) . ' ' . $reason_text;
+			if ( ! empty( $custom_reason ) ) {
+				$reason_section .= "\n" . __( 'Additional Details:', 'edd-sl-account' ) . ' ' . esc_html( $custom_reason );
+			}
+
+			// Append to message.
+			$message .= $reason_section;
+
+			return $message;
+		}
+
+		/**
+		 * Capture subscription ID when cancellation happens.
+		 *
+		 * @param int               $subscription_id Subscription ID.
+		 * @param \EDD_Subscription $subscription   Subscription object.
+		 * @return void
+		 */
+		public function capture_cancelling_subscription( $subscription_id, $subscription ) {
+			self::$cancelling_subscription_id = $subscription_id;
 		}
 	}
 } // End if class_exists check.

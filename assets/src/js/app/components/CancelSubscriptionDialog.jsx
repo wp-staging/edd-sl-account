@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
 	Dialog,
 	DialogContent,
@@ -8,12 +8,17 @@ import {
 	DialogFooter,
 } from './ui/dialog';
 import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { RadioGroup, RadioGroupItem, RadioGroupLabel } from './ui/radio-group';
 import { Check } from 'lucide-react';
 import { apiService } from '../lib/api-service';
 
 export function CancelSubscriptionDialog({ subscriptionId, renewalDate, open, onClose }) {
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState(null);
+	const [cancellationReason, setCancellationReason] = useState('');
+	const [customReason, setCustomReason] = useState('');
+	const customReasonInputRef = useRef(null);
 
 	// Format renewal date for display.
 	const formattedRenewalDate = renewalDate
@@ -40,7 +45,16 @@ export function CancelSubscriptionDialog({ subscriptionId, renewalDate, open, on
 		setLoading(true);
 		setError(null);
 		try {
-			const response = await apiService.getSubscriptionCancelUrl(subscriptionId, redirectUrl);
+			// Prepare cancellation reason data.
+			const reasonCode = cancellationReason;
+			const customReasonText = cancellationReason === 'other' ? customReason : null;
+
+			const response = await apiService.getSubscriptionCancelUrl(
+				subscriptionId,
+				redirectUrl,
+				reasonCode,
+				customReasonText
+			);
 			if (response.success && response.cancel_url) {
 				// Redirect to EDD cancellation page.
 				window.location.href = response.cancel_url;
@@ -64,8 +78,17 @@ export function CancelSubscriptionDialog({ subscriptionId, renewalDate, open, on
 	const handleClose = () => {
 		setError(null);
 		setLoading(false);
+		setCancellationReason('');
+		setCustomReason('');
 		onClose();
 	};
+
+	// Auto-focus input when "Other" is selected.
+	useEffect(() => {
+		if (cancellationReason === 'other' && customReasonInputRef.current) {
+			customReasonInputRef.current.focus();
+		}
+	}, [cancellationReason]);
 
 	// Get support URL (you may want to make this configurable).
 	const supportUrl = '/contact/'; // Update this to your support page URL.
@@ -103,6 +126,77 @@ export function CancelSubscriptionDialog({ subscriptionId, renewalDate, open, on
 						</DialogDescription>
 					)}
 				</DialogHeader>
+				{!loading && !error && (
+					<div className="py-4">
+						<label className="text-sm font-medium mb-3 block">
+							Please tell us why you're canceling:
+						</label>
+						<RadioGroup
+							value={cancellationReason}
+							onChange={setCancellationReason}
+							name="cancellation-reason"
+							className="space-y-3"
+						>
+							<div className="flex items-center space-x-2">
+								<RadioGroupItem
+									id="reason-1"
+									value="no-longer-need"
+								/>
+								<RadioGroupLabel htmlFor="reason-1" className="font-normal cursor-pointer">
+									I no longer need the product.
+								</RadioGroupLabel>
+							</div>
+							<div className="flex items-center space-x-2">
+								<RadioGroupItem
+									id="reason-2"
+									value="not-working"
+								/>
+								<RadioGroupLabel htmlFor="reason-2" className="font-normal cursor-pointer">
+									The product isn't working for me.
+								</RadioGroupLabel>
+							</div>
+							<div className="flex items-center space-x-2">
+								<RadioGroupItem
+									id="reason-3"
+									value="support-unresponsive"
+								/>
+								<RadioGroupLabel htmlFor="reason-3" className="font-normal cursor-pointer">
+									Documentation or support wasn't responsive.
+								</RadioGroupLabel>
+							</div>
+							<div className="flex items-center space-x-2">
+								<RadioGroupItem
+									id="reason-4"
+									value="too-expensive"
+								/>
+								<RadioGroupLabel htmlFor="reason-4" className="font-normal cursor-pointer">
+									Product is too expensive.
+								</RadioGroupLabel>
+							</div>
+							<div className="flex items-center space-x-2">
+								<RadioGroupItem
+									id="reason-5"
+									value="other"
+								/>
+								<RadioGroupLabel htmlFor="reason-5" className="font-normal cursor-pointer">
+									Other
+								</RadioGroupLabel>
+							</div>
+						</RadioGroup>
+						{cancellationReason === 'other' && (
+							<div className="mt-4">
+								<Input
+									ref={customReasonInputRef}
+									type="text"
+									placeholder="Please tell us more..."
+									value={customReason}
+									onChange={(e) => setCustomReason(e.target.value)}
+									className="w-full"
+								/>
+							</div>
+						)}
+					</div>
+				)}
 				<DialogFooter>
 					{!loading && !error && (
 						<>
@@ -114,7 +208,11 @@ export function CancelSubscriptionDialog({ subscriptionId, renewalDate, open, on
 								<Check className="mr-2 h-4 w-4" />
 								Keep Subscription
 							</Button>
-							<Button variant="destructive" onClick={handleCancel}>
+							<Button
+								variant="destructive"
+								onClick={handleCancel}
+								disabled={!cancellationReason}
+							>
 								Cancel Subscription
 							</Button>
 						</>

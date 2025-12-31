@@ -402,7 +402,7 @@ class API {
 				'expiration_date'   => $expiration_date,
 				'is_lifetime'       => $license->is_lifetime,
 				'product_id'        => $license->download_id,
-				'product_name'      => get_the_title( $license->download_id ), // WordPress core function.
+				'product_name'      => html_entity_decode( get_the_title( $license->download_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), // WordPress core function: Decode HTML entities.
 				'parent_license_id' => $license->parent > 0 ? $license->parent : null,
 			);
 
@@ -600,7 +600,7 @@ class API {
 						'expiration_date'   => $expiration_date,
 						'is_lifetime'       => $license->is_lifetime,
 						'product_id'        => $license->download_id,
-						'product_name'      => get_the_title( $license->download_id ), // WordPress core function.
+						'product_name'      => html_entity_decode( get_the_title( $license->download_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), // WordPress core function: Decode HTML entities.
 						'parent_license_id' => $license->parent > 0 ? $license->parent : null,
 					);
 
@@ -610,7 +610,7 @@ class API {
 
 			// Only add product group if it has licenses.
 			if ( ! empty( $formatted_licenses ) ) {
-				$product_name       = get_the_title( $bundled_product_id ); // WordPress core function.
+				$product_name       = html_entity_decode( get_the_title( $bundled_product_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ); // WordPress core function: Decode HTML entities.
 				$grouped_licenses[] = array(
 					'product_id'   => $bundled_product_id,
 					'product_name' => $product_name,
@@ -853,7 +853,7 @@ class API {
 			$price_id    = isset( $path['price_id'] ) ? $path['price_id'] : null;
 
 			// Get product name with price variation.
-			$product_name = get_the_title( $download_id ); // WordPress core function.
+			$product_name = html_entity_decode( get_the_title( $download_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ); // WordPress core function: Decode HTML entities.
 
 			if ( ! empty( $price_id ) && edd_has_variable_prices( $download_id ) ) {
 				$prices = edd_get_variable_prices( $download_id );
@@ -1035,7 +1035,7 @@ class API {
 
 		// Get product name.
 		$product_id   = $subscription->product_id;
-		$product_name = get_the_title( $product_id );
+		$product_name = html_entity_decode( get_the_title( $product_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
 		// Get price ID if available.
 		$price_id = isset( $subscription->price_id ) ? $subscription->price_id : null;
@@ -1302,10 +1302,36 @@ class API {
 		$nonce_action = 'edd-recurring-cancel-' . $subscription_id;
 		$nonce        = wp_create_nonce( $nonce_action );
 
+		// Get parameters from JSON body (POST request).
+		$json_params = $request->get_json_params();
+		if ( empty( $json_params ) ) {
+			$json_params = array();
+		}
+
 		// Get redirect URL from request body if provided, otherwise use account page.
-		$redirect_url = $request->get_param( 'redirect_url' );
+		$redirect_url = isset( $json_params['redirect_url'] ) ? $json_params['redirect_url'] : $request->get_param( 'redirect_url' );
 		if ( ! $redirect_url || ! filter_var( $redirect_url, FILTER_VALIDATE_URL ) ) {
 			$redirect_url = $account_page_url;
+		}
+
+		// Get cancellation reason and custom reason from request body.
+		$cancellation_reason = isset( $json_params['cancellation_reason'] ) ? sanitize_text_field( $json_params['cancellation_reason'] ) : sanitize_text_field( $request->get_param( 'cancellation_reason' ) );
+		$custom_reason       = isset( $json_params['custom_reason'] ) ? sanitize_textarea_field( $json_params['custom_reason'] ) : sanitize_textarea_field( $request->get_param( 'custom_reason' ) );
+
+		// Store cancellation reason in order meta if provided.
+		if ( ! empty( $cancellation_reason ) && ! empty( $subscription->parent_payment_id ) ) {
+			$order_id = $subscription->parent_payment_id;
+
+			// Store the reason code.
+			edd_update_order_meta( $order_id, '_edd_sl_account_cancellation_reason', $cancellation_reason );
+
+			// Store custom reason if provided.
+			if ( ! empty( $custom_reason ) ) {
+				edd_update_order_meta( $order_id, '_edd_sl_account_cancellation_custom_reason', $custom_reason );
+			} else {
+				// Remove custom reason if not provided.
+				edd_delete_order_meta( $order_id, '_edd_sl_account_cancellation_custom_reason' );
+			}
 		}
 
 		// Build cancellation URL with redirect parameter.
@@ -1317,7 +1343,7 @@ class API {
 				'sub_id'          => $subscription_id,
 				'_wpnonce'        => $nonce,
 				'block'           => 1,
-				'redirect_to'     => urlencode( $redirect_url ),
+				'redirect_to'     => rawurlencode( $redirect_url ),
 			),
 			$account_page_url
 		);

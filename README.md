@@ -69,6 +69,12 @@ Add the account dashboard to any page using the shortcode:
 [edd_sl_account]
 ```
 
+Change the primary color:
+
+```
+[edd_sl_account primary_color="#2685f0"]
+```
+
 ### Features Overview
 
 - **Products**: Customers can view their purchased products, download files, and access license keys
@@ -91,6 +97,8 @@ Add the account dashboard to any page using the shortcode:
 - Nonces are used for all REST API requests
 - Subscription cancellation uses secure EDD nonce validation
 - User permissions are checked for all data access
+- Passes Plugin Check.
+- Uses native EDD functionality data-sensitive operations.
 
 ## Support
 

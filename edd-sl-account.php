@@ -1,12 +1,13 @@
 <?php
 /**
  * Plugin Name:     EDD SL Account
- * Plugin URI:      https://dlxplugins.com/edd-sl-account
- * Description:     Account management for Easy Digital Downloads Software Licensing
+ * Plugin URI:      https://github.com/dlxplugins/edd-sl-account
+ * Description:     Account management for Easy Digital Downloads Software Licensing and Recurring.
  * Version:         1.0.9
  * Author:          DLX Plugins
-* Author URI:      https://dlxplugins.com
+ * Author URI:      https://dlxplugins.com
  * Text Domain:     edd-sl-account
+ * Requires Plugins: edd-software-licensing, edd-recurring
  *
  * @package         EDD_SL_Account
  */
@@ -100,9 +101,9 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 			add_shortcode( 'edd_sl_account', array( $this, 'edd_sl_account_shortcode' ) );
 			add_action( 'rest_api_init', array( $this, 'register_api_routes' ) );
 			// Handle redirect after subscription cancellation.
-			add_filter( 'edd_recurring_cancellation_redirect', array( $this, 'handle_cancellation_redirect' ), 10, 2 );
+			add_filter( 'edd_recurring_cancellation_redirect', array( $this, 'handle_cancellation_redirect' ), 10, 1 );
 			// Capture subscription ID when cancellation happens.
-			add_action( 'edd_subscription_cancelled', array( $this, 'capture_cancelling_subscription' ), 5, 2 );
+			add_action( 'edd_subscription_cancelled', array( $this, 'capture_cancelling_subscription' ), 5, 1 );
 			// Append cancellation reason to cancellation email.
 			add_filter( 'edd_recurring_subscription_cancelled_message', array( $this, 'append_cancellation_reason_to_email' ), 10, 1 );
 		}
@@ -124,10 +125,9 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 		 *
 		 * @access      public
 		 * @since       1.0.0
-		 * @param       array $atts Shortcode attributes.
 		 * @return      string Shortcode output.
 		 */
-		public function edd_sl_account_shortcode( $atts ) {
+		public function edd_sl_account_shortcode() {
 			// Make sure user is logged in.
 			if ( ! is_user_logged_in() ) {
 				return '';
@@ -182,7 +182,7 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 		 * @param object $subscription Subscription object.
 		 * @return string Redirect URL.
 		 */
-		public function handle_cancellation_redirect( $redirect, $subscription ) {
+		public function handle_cancellation_redirect( $redirect ) {
 			// Check if redirect_to parameter is in the URL.
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- This is a redirect URL parameter, not a form submission.
 			$redirect_to = isset( $_GET['redirect_to'] ) ? esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ) : '';
@@ -272,7 +272,7 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 		 * @param \EDD_Subscription $subscription   Subscription object.
 		 * @return void
 		 */
-		public function capture_cancelling_subscription( $subscription_id, $subscription ) {
+		public function capture_cancelling_subscription( $subscription_id ) {
 			self::$cancelling_subscription_id = $subscription_id;
 		}
 	}

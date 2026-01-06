@@ -180,7 +180,7 @@ class API {
 	 * @param \WP_REST_Request $request Request object (unused but required by REST API).
 	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function get_account_data( $request ) {
+	public function get_account_data() {
 		$user_id = get_current_user_id();
 
 		if ( ! $user_id ) {
@@ -390,20 +390,20 @@ class API {
 			$expiration_date = null;
 
 			if ( $expiration && ! $license->is_lifetime ) {
-				$expiration_date = date( 'Y-m-d', $expiration );
+				$expiration_date = gmdate( 'Y-m-d', $expiration );
 			}
 
 			$formatted_licenses[] = array(
-				'id'                => $license->ID,
-				'key'               => $license->license_key,
-				'status'            => $license->status,
-				'activation_count'  => $license->activation_count,
-				'activation_limit'  => $license->activation_limit,
-				'expiration_date'   => $expiration_date,
-				'is_lifetime'       => $license->is_lifetime,
-				'product_id'        => $license->download_id,
+				'id'                => absint( $license->ID ),
+				'key'               => esc_html( $license->license_key ),
+				'status'            => esc_html( $license->status ),
+				'activation_count'  => absint( $license->activation_count ),
+				'activation_limit'  => absint( $license->activation_limit ),
+				'expiration_date'   => esc_html( $expiration_date ),
+				'is_lifetime'       => boolval( $license->is_lifetime ),
+				'product_id'        => absint( $license->download_id ),
 				'product_name'      => html_entity_decode( get_the_title( $license->download_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), // WordPress core function: Decode HTML entities.
-				'parent_license_id' => $license->parent > 0 ? $license->parent : null,
+				'parent_license_id' => $license->parent > 0 ? absint( $license->parent ) : null,
 			);
 
 			$processed_license_ids[] = $license->ID;
@@ -592,16 +592,16 @@ class API {
 					}
 
 					$formatted_licenses[] = array(
-						'id'                => $license->ID,
-						'key'               => $license->license_key,
-						'status'            => $license->status,
-						'activation_count'  => $license->activation_count,
-						'activation_limit'  => $license->activation_limit,
-						'expiration_date'   => $expiration_date,
-						'is_lifetime'       => $license->is_lifetime,
-						'product_id'        => $license->download_id,
+						'id'                => absint( $license->ID ),
+						'key'               => esc_html( $license->license_key ),
+						'status'            => esc_html( $license->status ),
+						'activation_count'  => absint( $license->activation_count ),
+						'activation_limit'  => absint( $license->activation_limit ),
+						'expiration_date'   => esc_html( $expiration_date ),
+						'is_lifetime'       => boolval( $license->is_lifetime ),
+						'product_id'        => absint( $license->download_id ),
 						'product_name'      => html_entity_decode( get_the_title( $license->download_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), // WordPress core function: Decode HTML entities.
-						'parent_license_id' => $license->parent > 0 ? $license->parent : null,
+						'parent_license_id' => $license->parent > 0 ? absint( $license->parent ) : null,
 					);
 
 					$processed_license_ids[] = $license->ID;
@@ -612,8 +612,8 @@ class API {
 			if ( ! empty( $formatted_licenses ) ) {
 				$product_name       = html_entity_decode( get_the_title( $bundled_product_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ); // WordPress core function: Decode HTML entities.
 				$grouped_licenses[] = array(
-					'product_id'   => $bundled_product_id,
-					'product_name' => $product_name,
+					'product_id'   => absint( $bundled_product_id ),
+					'product_name' => esc_html( $product_name ),
 					'licenses'     => $formatted_licenses,
 				);
 			}
@@ -703,10 +703,10 @@ class API {
 			$is_local  = is_object( $site ) ? ( isset( $site->is_local ) ? $site->is_local : 0 ) : ( isset( $site['is_local'] ) ? $site['is_local'] : 0 );
 
 			$formatted_sites[] = array(
-				'id'        => $site_id,
-				'site_name' => $site_name,
-				'activated' => $activated,
-				'is_local'  => $is_local,
+				'id'        => absint( $site_id ),
+				'site_name' => esc_html( $site_name ),
+				'activated' => boolval( $activated ),
+				'is_local'  => boolval( $is_local ),
 			);
 		}
 
@@ -724,10 +724,10 @@ class API {
 			array(
 				'sites'   => $formatted_sites,
 				'license' => array(
-					'id'               => $license->ID,
-					'status'           => $license_status,
-					'activation_count' => $license->activation_count,
-					'activation_limit' => $license->activation_limit,
+					'id'               => absint( $license->ID ),
+					'status'           => esc_html( $license_status ),
+					'activation_count' => absint( $license->activation_count ),
+					'activation_limit' => absint( $license->activation_limit ),
 				),
 			)
 		);
@@ -908,10 +908,8 @@ class API {
 				if ( $is_lifetime ) {
 					$period = 'lifetime';
 				} elseif ( ! empty( $exp_unit ) && ! empty( $exp_length ) ) {
-					// Format: "1 year", "2 years", "6 months", etc.
 					$period = $exp_length . ' ' . $exp_unit;
-					// Add 's' for plural if needed (years, months, etc.).
-					if ( (int) $exp_length !== 1 && ! empty( $exp_unit ) ) {
+					if ( 1 !== (int) $exp_length && ! empty( $exp_unit ) ) {
 						$period .= 's';
 					}
 				}
@@ -928,19 +926,19 @@ class API {
 			// Calculate expiration date (same as current license expiration if pro-rated).
 			$expiration_date = null;
 			if ( ! empty( $license->expiration ) && ! $license->is_lifetime ) {
-				$expiration_date = date( 'Y-m-d', $license->expiration );
+				$expiration_date = gmdate( 'Y-m-d', $license->expiration );
 			}
 
 			$formatted_upgrades[] = array(
-				'upgrade_id'      => $upgrade_id,
-				'download_id'     => $download_id,
-				'price_id'        => $price_id,
-				'name'            => $product_name,
-				'description'     => $description,
-				'price'           => $price_formatted, // Prorated price (if proration enabled).
-				'base_price'      => $base_price_formatted, // Base price before proration.
-				'is_prorated'     => $is_prorated, // Whether proration is enabled for this upgrade.
-				'expiration_date' => $expiration_date,
+				'upgrade_id'      => absint( $upgrade_id ),
+				'download_id'     => absint( $download_id ),
+				'price_id'        => absint( $price_id ),
+				'name'            => esc_html( $product_name ),
+				'description'     => esc_html( $description ),
+				'price'           => esc_html( $price_formatted ), // Prorated price (if proration enabled).
+				'base_price'      => esc_html( $base_price_formatted ), // Base price before proration.
+				'is_prorated'     => boolval( $is_prorated ), // Whether proration is enabled for this upgrade.
+				'expiration_date' => esc_html( $expiration_date ),
 			);
 		}
 
@@ -952,18 +950,11 @@ class API {
 	}
 
 	/**
-	 * Get detailed subscription information.
-	 *
-	 * @param \WP_REST_Request $request Request object.
-	 * @return \WP_REST_Response|\WP_Error
-	 */
-	/**
 	 * Get all subscriptions for the current user.
 	 *
-	 * @param \WP_REST_Request $request Request object (unused but required by REST API).
 	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function get_subscriptions( $request ) {
+	public function get_subscriptions() {
 		$user_id = get_current_user_id();
 
 		if ( ! $user_id ) {
@@ -1190,32 +1181,32 @@ class API {
 		$recurring_amount = $price_formatted;
 
 		// Get times billed.
-		$times_billed = isset( $subscription->get_renewal_count ) ? $subscription->get_renewal_count() : 0;
+		$times_billed = isset( $subscription->get_renewal_count ) ? absint( $subscription->get_renewal_count ) : 0;
 
 		return rest_ensure_response(
 			array(
 				'success'      => true,
 				'subscription' => array(
-					'id'                  => $subscription->id,
+					'id'                  => absint( $subscription->id ),
 					'subscription_number' => (string) $subscription->id,
-					'product_id'          => $product_id,
-					'product_name'        => $product_name,
-					'price'               => $price_formatted,
-					'original_price'      => $original_price_formatted,
-					'discount_amount'     => $discount_amount,
-					'has_discount'        => $has_discount,
-					'interval'            => $interval,
-					'status'              => $subscription->status,
-					'status_label'        => $status_label,
-					'renewal_date'        => $renewal_date,
-					'expiration_date'     => $expiration_date,
-					'created_date'        => $created_date,
-					'next_payment_date'   => $next_payment_date,
-					'times_billed'        => $times_billed,
-					'can_cancel'          => $can_cancel,
-					'gateway'             => $gateway,
-					'initial_amount'      => $initial_amount,
-					'recurring_amount'    => $recurring_amount,
+					'product_id'          => absint( $product_id ),
+					'product_name'        => esc_html( $product_name ),
+					'price'               => esc_html( $price_formatted ),
+					'original_price'      => esc_html( $original_price_formatted ),
+					'discount_amount'     => esc_html( $discount_amount ),
+					'has_discount'        => boolval( $has_discount ),
+					'interval'            => esc_html( $interval ),
+					'status'              => esc_html( $subscription->status ),
+					'status_label'        => esc_html( $status_label ),
+					'renewal_date'        => esc_html( $renewal_date ),
+					'expiration_date'     => esc_html( $expiration_date ),
+					'created_date'        => esc_html( $created_date ),
+					'next_payment_date'   => esc_html( $next_payment_date ),
+					'times_billed'        => absint( $times_billed ),
+					'can_cancel'          => boolval( $can_cancel ),
+					'gateway'             => esc_html( $gateway ),
+					'initial_amount'      => esc_html( $initial_amount ),
+					'recurring_amount'    => esc_html( $recurring_amount ),
 				),
 			)
 		);
@@ -1338,12 +1329,12 @@ class API {
 		$cancel_url = add_query_arg(
 			array(
 				'action'          => 'details',
-				'subscription_id' => $subscription_id,
+				'subscription_id' => absint( $subscription_id ),
 				'edd_action'      => 'cancel_subscription',
-				'sub_id'          => $subscription_id,
-				'_wpnonce'        => $nonce,
+				'sub_id'          => absint( $subscription_id ),
+				'_wpnonce'        => esc_html( $nonce ),
 				'block'           => 1,
-				'redirect_to'     => rawurlencode( $redirect_url ),
+				'redirect_to'     => rawurlencode( esc_url_raw( $redirect_url ) ),
 			),
 			$account_page_url
 		);

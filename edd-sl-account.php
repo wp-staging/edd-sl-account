@@ -128,6 +128,10 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 		 * @return      string Shortcode output.
 		 */
 		public function edd_sl_account_shortcode( $atts ) {
+			// Make sure user is logged in.
+			if ( ! is_user_logged_in() ) {
+				return '';
+			}
 			// Enqueue scripts and styles.
 			wp_enqueue_script(
 				'edd-sl-account',
@@ -188,6 +192,7 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 				$redirect = remove_query_arg( array( '_wpnonce', 'edd_action', 'sub_id', 'block', 'redirect_to' ), $redirect_to );
 				// Add success message parameter.
 				$redirect = add_query_arg( array( 'edd-message' => 'cancelled' ), $redirect );
+				$redirect = esc_url_raw( $redirect );
 			}
 
 			return $redirect;
@@ -249,9 +254,9 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 			}
 
 			// Build reason text.
-			$reason_section = "\n\n" . __( 'Cancellation Reason:', 'edd-sl-account' ) . ' ' . $reason_text;
+			$reason_section = "\n\n" . esc_html__( 'Cancellation Reason:', 'edd-sl-account' ) . ' ' . esc_html( $reason_text );
 			if ( ! empty( $custom_reason ) ) {
-				$reason_section .= "\n" . __( 'Additional Details:', 'edd-sl-account' ) . ' ' . esc_html( $custom_reason );
+				$reason_section .= "\n" . esc_html__( 'Additional Details:', 'edd-sl-account' ) . ' ' . esc_html( $custom_reason );
 			}
 
 			// Append to message.

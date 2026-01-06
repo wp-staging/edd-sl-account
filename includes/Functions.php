@@ -198,7 +198,7 @@ class Functions {
 				foreach ( $bundled_products as $bundled_product_id ) {
 					// Parse bundled product ID (format: "ID" or "ID_priceID").
 					$bundled_id_parts = explode( '_', $bundled_product_id );
-					$bundled_id     = absint( $bundled_id_parts[0] );
+					$bundled_id       = absint( $bundled_id_parts[0] );
 
 					// Skip if already processed.
 					if ( in_array( $bundled_id, $processed_product_ids, true ) ) {
@@ -251,19 +251,19 @@ class Functions {
 		$product_post = get_post( $product_id );
 
 		return array(
-			'id'                         => $product_id,
+			'id'                         => absint( $product_id ),
 			'name'                       => html_entity_decode( get_the_title( $product_id ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), // WordPress core function: Decode HTML entities.
-			'slug'                       => $product_post ? $product_post->post_name : '',
-			'download_id'                => $product_id,
-			'license_count'              => $license_summary['total'],
-			'active_license_count'       => $license_summary['active'],
-			'expired_license_count'      => $license_summary['expired'],
+			'slug'                       => $product_post ? sanitize_title( $product_post->post_name ) : '',
+			'download_id'                => absint( $product_id ),
+			'license_count'              => absint( $license_summary['total'] ),
+			'active_license_count'       => absint( $license_summary['active'] ),
+			'expired_license_count'      => absint( $license_summary['expired'] ),
 			'download_url'               => esc_url_raw( $download_url ),
 			'has_subscription'           => ! empty( $subscription_info ),
-			'subscription_id'            => $subscription_info['id'] ?? null,
-			'subscription_status'        => $subscription_info['status'] ?? null,
-			'subscription_purchase_date' => $subscription_info['purchase_date'] ?? null,
-			'version'                    => $version,
+			'subscription_id'            => isset( $subscription_info['id'] ) ? absint( $subscription_info['id'] ) : null,
+			'subscription_status'        => isset( $subscription_info['status'] ) ? esc_html( $subscription_info['status'] ) : null,
+			'subscription_purchase_date' => isset( $subscription_info['purchase_date'] ) ? esc_html( $subscription_info['purchase_date'] ) : null,
+			'version'                    => esc_html( $version ),
 		);
 	}
 
@@ -348,13 +348,13 @@ class Functions {
 		// Format the purchase/creation date.
 		$purchase_date = null;
 		if ( ! empty( $latest->created ) ) {
-			$purchase_date = date( 'Y-m-d', strtotime( $latest->created ) );
+			$purchase_date = gmdate( 'Y-m-d', strtotime( $latest->created ) );
 		}
 
 		return array(
-			'id'            => $latest->id,
-			'status'        => $latest->status,
-			'purchase_date' => $purchase_date,
+			'id'            => absint( $latest->id ),
+			'status'        => esc_html( $latest->status ),
+			'purchase_date' => esc_html( $purchase_date ),
 		);
 	}
 
@@ -453,7 +453,7 @@ class Functions {
 		);
 
 		$product_order_items = array();
-		$bundle_order_items   = array();
+		$bundle_order_items  = array();
 
 		foreach ( $orders as $order ) {
 			// EDD function: Get all order items for this order.
@@ -545,12 +545,12 @@ class Functions {
 				}
 			);
 
-			$latest                = $bundle_order_items[0];
-			$bundle_order_item     = $latest['bundle_order_item'];
-			$bundle_item           = $latest['bundle_item']; // Bundle item string (e.g., "13" or "13_2").
-			$bundle_item_id        = $latest['bundle_item_id'];
-			$bundle_item_price_id  = $latest['bundle_item_price_id'];
-			$order                 = $latest['order'];
+			$latest               = $bundle_order_items[0];
+			$bundle_order_item    = $latest['bundle_order_item'];
+			$bundle_item          = $latest['bundle_item']; // Bundle item string (e.g., "13" or "13_2").
+			$bundle_item_id       = $latest['bundle_item_id'];
+			$bundle_item_price_id = $latest['bundle_item_price_id'];
+			$order                = $latest['order'];
 
 			// EDD function: Get download files for the bundled product using extracted product ID.
 			$files = edd_get_download_files( $bundle_item_id, $bundle_item_price_id );
@@ -641,7 +641,7 @@ class Functions {
 			$expiration_date = null;
 
 			if ( $expiration && ! $license->is_lifetime ) {
-				$expiration_date = date( 'Y-m-d', $expiration );
+				$expiration_date = gmdate( 'Y-m-d', $expiration );
 			}
 
 			// Get product name (without price variation name).
@@ -667,19 +667,19 @@ class Functions {
 			}
 
 			$licenses_data[] = array(
-				'id'               => $license->ID,
-				'key'              => $license->license_key,
-				'status'           => $license->status,
-				'activation_count' => $license->activation_count,
-				'activation_limit' => $license->activation_limit,
-				'expiration_date'  => $expiration_date,
-				'is_lifetime'      => $license->is_lifetime,
-				'product_id'       => $license->download_id,
-				'product_name'     => $product_name,
-				'price_id'         => $license->price_id,
-				'has_upgrades'     => $has_upgrades,
-				'parent_license_id' => $license->parent > 0 ? $license->parent : null,
-				'is_bundle_license' => $is_bundle_license,
+				'id'                => absint( $license->ID ),
+				'key'               => esc_html( $license->license_key ),
+				'status'            => esc_html( $license->status ),
+				'activation_count'  => absint( $license->activation_count ),
+				'activation_limit'  => absint( $license->activation_limit ),
+				'expiration_date'   => esc_html( $expiration_date ),
+				'is_lifetime'       => boolval( $license->is_lifetime ),
+				'product_id'        => absint( $license->download_id ),
+				'product_name'      => esc_html( $product_name ),
+				'price_id'          => absint( $license->price_id ),
+				'has_upgrades'      => boolval( $has_upgrades ),
+				'parent_license_id' => $license->parent > 0 ? absint( $license->parent ) : null,
+				'is_bundle_license' => boolval( $is_bundle_license ),
 			);
 		}
 
@@ -770,14 +770,14 @@ class Functions {
 			}
 
 			$orders_data[] = array(
-				'id'           => $order->id,
-				'order_number' => $order_number,
-				'date'         => $date_iso,
-				'total'        => $total_formatted,
-				'status'       => $order->status,
-				'status_label' => $status_label,
-				'details_url'  => $details_url,
-				'invoice_url'  => $invoice_url,
+				'id'           => absint( $order->id ),
+				'order_number' => esc_html( $order_number ),
+				'date'         => esc_html( $date_iso ),
+				'total'        => esc_html( $total_formatted ),
+				'status'       => esc_html( $order->status ),
+				'status_label' => esc_html( $status_label ),
+				'details_url'  => esc_url_raw( $details_url ),
+				'invoice_url'  => esc_url_raw( $invoice_url ),
 			);
 		}
 
@@ -941,21 +941,21 @@ class Functions {
 			}
 
 			$subscriptions_data[] = array(
-				'id'                  => $subscription->id,
-				'subscription_number' => (string) $subscription->id,
-				'product_id'          => $product_id,
-				'product_name'        => $product_name,
-				'price'               => $price_formatted,
-				'original_price'      => $original_price_formatted,
-				'discount_amount'     => $discount_amount,
-				'has_discount'        => $has_discount,
-				'interval'            => $interval,
-				'price_display'       => $price_formatted . ' / ' . $interval,
+				'id'                  => absint( $subscription->id ),
+				'subscription_number' => sanitize_text_field( (string) $subscription->id ),
+				'product_id'          => absint( $product_id ),
+				'product_name'        => esc_html( $product_name ),
+				'price'               => esc_html( $price_formatted ),
+				'original_price'      => esc_html( $original_price_formatted ),
+				'discount_amount'     => esc_html( $discount_amount ),
+				'has_discount'        => boolval( $has_discount ),
+				'interval'            => esc_html( $interval ),
+				'price_display'       => esc_html( $price_formatted . ' / ' . $interval ),
 				'status'              => $subscription->status,
-				'renewal_date'        => $renewal_date,
-				'expiration_date'     => $expiration_date,
+				'renewal_date'        => esc_html( $renewal_date ),
+				'expiration_date'     => esc_html( $expiration_date ),
 				'details_url'         => $details_url,
-				'can_cancel'          => $can_cancel,
+				'can_cancel'          => boolval( $can_cancel ),
 			);
 		}
 

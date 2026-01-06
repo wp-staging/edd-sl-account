@@ -150,7 +150,7 @@ export function DashboardLayout() {
                       <TabsTrigger
                         key={item.value}
                         value={item.value}
-                        className="w-full justify-start px-4 py-3 text-base font-medium rounded-md transition-all duration-200 text-gray-700 hover:bg-gray-50 hover:text-gray-900 data-[state=active]:bg-[#2F4C84] data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:hover:bg-[#2F4C84] [&[data-state=active]_svg]:text-white"
+                        className="w-full justify-start px-4 py-3 text-base font-medium rounded-md transition-all duration-200 text-gray-700 hover:bg-gray-50 hover:text-gray-900 data-[state=active]:bg-[var(--edd-sl-primary-color)] data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:hover:bg-[var(--edd-sl-primary-color)] [&[data-state=active]_svg]:text-white"
                       >
                         <Icon className="mr-3 h-5 w-5" />
                         {item.label}

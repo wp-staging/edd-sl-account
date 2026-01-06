@@ -30,10 +30,10 @@ export function OrdersRoute() {
 				<TabsList className="inline-flex mb-[20px]">
 					<TabsTrigger
 						value="recent"
-						className="bg-white text-gray-900 cursor-pointer data-[state=active]:!bg-[#2F4C84] data-[state=active]:!text-white data-[state=active]:!shadow-none"
+						className="bg-white text-gray-900 cursor-pointer data-[state=active]:!bg-[var(--edd-sl-primary-color)] data-[state=active]:!text-white data-[state=active]:!shadow-none"
 						style={
 							filter === 'recent'
-								? { backgroundColor: '#2F4C84', color: '#FFF' }
+								? { backgroundColor: 'var(--edd-sl-primary-color)', color: '#FFF' }
 								: undefined
 						}
 					>
@@ -41,10 +41,10 @@ export function OrdersRoute() {
 					</TabsTrigger>
 					<TabsTrigger
 						value="all"
-						className="bg-white text-gray-900 cursor-pointer data-[state=active]:!bg-[#2F4C84] data-[state=active]:!text-white data-[state=active]:!shadow-none"
+						className="bg-white text-gray-900 cursor-pointer data-[state=active]:!bg-[var(--edd-sl-primary-color)] data-[state=active]:!text-white data-[state=active]:!shadow-none"
 						style={
 							filter === 'all'
-								? { backgroundColor: '#2F4C84', color: '#FFF' }
+								? { backgroundColor: 'var(--edd-sl-primary-color)', color: '#FFF' }
 								: undefined
 						}
 					>

@@ -8,7 +8,7 @@ export function LoadingSpinner({ size = 'md' }) {
   return (
     <div className="flex items-center justify-center">
       <div
-        className={`${sizeClasses[size]} animate-spin rounded-full border-4 border-gray-200 border-t-[#2F4C84]`}
+        className={`${sizeClasses[size]} animate-spin rounded-full border-4 border-gray-200 border-t-[var(--edd-sl-primary-color)]`}
         role="status"
         aria-label="Loading"
       >

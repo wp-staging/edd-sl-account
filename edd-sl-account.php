@@ -125,9 +125,18 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 		 *
 		 * @access      public
 		 * @since       1.0.0
+		 * @param       array $atts Shortcode attributes.
 		 * @return      string Shortcode output.
 		 */
-		public function edd_sl_account_shortcode() {
+		public function edd_sl_account_shortcode( $atts = array() ) {
+			// Parse shortcode attributes.
+			$atts = shortcode_atts(
+				array(
+					'primary_color' => '', // Primary color for the dashboard.
+				),
+				$atts,
+				'edd_sl_account'
+			);
 			// Make sure user is logged in.
 			if ( ! is_user_logged_in() ) {
 				return '';
@@ -171,8 +180,14 @@ if ( ! class_exists( 'EDD_SL_Account' ) ) {
 				$data
 			);
 
-			// Return the container div for React to mount to.
-			return '<div data-edd-sl-account-app></div>';
+			// Build container div with optional inline style for primary color.
+			$style = '';
+			if ( ! empty( $atts['primary_color'] ) ) {
+				$primary_color = sanitize_text_field( $atts['primary_color'] );
+				$style         = ' style="--edd-sl-primary-color: ' . esc_attr( $primary_color ) . ';"';
+			}
+
+			return '<div data-edd-sl-account-app' . $style . '></div>';
 		}
 
 		/**

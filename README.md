@@ -1,10 +1,29 @@
 # EDD SL Account
 
+<img src="https://img.shields.io/badge/%40tanstack%2Freact--router-%5E1.0.0-green?style=for-the-badge
+" alt="Tanstack Router" /> <img src="https://img.shields.io/badge/%40webpack-%5E5.89.0-green?style=for-the-badge" alt="Webpack" /> <img src="https://img.shields.io/badge/React-18.2.0-green" alt="React 18" /> <img src="https://img.shields.io/badge/%40wordpress%2Fdata-%5E10.37.0-green" alt="WordPress Data" /> <img src="https://img.shields.io/badge/Node.js-%5E18-green" alt="NodeJS" />
+
 A modern, React-based customer account dashboard for Easy Digital Downloads that provides a comprehensive interface for managing products, licenses, orders, and subscriptions.
 
 ## Description
 
 EDD SL Account is a customer-facing account management plugin that integrates seamlessly with Easy Digital Downloads, Software Licensing, and Recurring. It provides a clean, modern interface built with React and Tailwind CSS, allowing customers to view and manage their digital products, software licenses, order history, and subscription details all in one place.
+
+## Requirements
+
+This plugin requires the following plugins to be installed and activated:
+
+1. **Easy Digital Downloads Pro** (for invoice functionality)
+   - Provides the core ecommerce functionality
+   - Invoice viewing is part of EDD Pro
+
+2. **EDD Software Licensing**
+   - Required for license management features
+   - Enables license key viewing, site activation management, and license upgrades
+
+3. **EDD Recurring**
+   - Required for subscription management features
+   - Enables subscription viewing, cancellation, and renewal date tracking
 
 ## Features
 
@@ -35,22 +54,6 @@ EDD SL Account is a customer-facing account management plugin that integrates se
 - View pricing with discount information (for active subscriptions)
 - Cancel subscriptions with confirmation dialog
 - Secure cancellation flow with redirect back to dashboard
-
-## Requirements
-
-This plugin requires the following plugins to be installed and activated:
-
-1. **Easy Digital Downloads Pro** (for invoice functionality)
-   - Provides the core ecommerce functionality
-   - Invoice viewing is part of EDD Pro
-
-2. **EDD Software Licensing**
-   - Required for license management features
-   - Enables license key viewing, site activation management, and license upgrades
-
-3. **EDD Recurring**
-   - Required for subscription management features
-   - Enables subscription viewing, cancellation, and renewal date tracking
 
 ## Installation
 
@@ -99,6 +102,109 @@ Change the primary color:
 - User permissions are checked for all data access
 - Passes Plugin Check.
 - Uses native EDD functionality data-sensitive operations.
+
+## Developer Documentation
+
+### Requirements
+
+- **Node.js**: Version 18.x or higher
+- **NPM**: Version 9.x or higher
+- **Composer**: Required for PHP dependencies (if applicable)
+
+### Development Setup
+
+1. **Clone or navigate to the plugin directory:**
+   ```bash
+   cd wp-content/plugins/edd-sl-account
+   ```
+
+2. **Install NPM dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Start development mode with watch:**
+   ```bash
+   npm run start
+   ```
+   This will watch for file changes and automatically rebuild assets.
+
+### Build Commands
+
+- **Development build (with watch):**
+  ```bash
+  npm run start
+  # or
+  npm run watch
+  ```
+
+- **Production build:**
+  ```bash
+  npm run build
+  ```
+  This creates optimized, minified assets in `assets/build/`.
+
+### Project Structure
+
+```
+edd-sl-account/
+├── assets/
+│   ├── build/          # Compiled assets (generated)
+│   └── src/
+│       └── js/         # Source JavaScript/React files
+│           ├── app/
+│           │   ├── components/  # React components
+│           │   ├── routes/      # Route components
+│           │   ├── lib/         # Utility functions
+│           │   └── store/       # State management
+│           ├── index.css        # Tailwind CSS
+│           └── main.jsx         # Entry point
+├── includes/           # PHP classes and functions
+│   ├── API.php        # REST API endpoints
+│   └── Functions.php  # Helper functions
+├── package.json       # NPM dependencies and scripts
+├── webpack.config.js  # Webpack configuration
+├── tailwind.config.js # Tailwind CSS configuration
+├── Gruntfile.js       # Grunt tasks (for packaging)
+└── edd-sl-account.php # Main plugin file
+```
+
+### Technologies
+
+- **Frontend**: React 18, Tanstack Router, Tailwind CSS
+- **Build Tools**: Webpack 5, Babel, PostCSS
+- **State Management**: WordPress Data (Gutenberg data store)
+- **UI Components**: Radix UI primitives, shadcn/ui patterns
+- **Styling**: Tailwind CSS with container queries plugin
+
+### Development Workflow
+
+1. Make changes to React components in `assets/src/js/`
+2. Update styles in `assets/src/js/index.css` (Tailwind CSS)
+3. The development server will automatically rebuild on file changes
+4. Test changes in your WordPress environment
+5. Run production build before committing: `npm run build`
+
+### Packaging
+
+To create a distribution zip file:
+
+```bash
+grunt
+```
+
+This creates `edd-sl-account.zip` with only the necessary files for distribution.
+
+### Customization
+
+The plugin uses CSS custom properties for theming. You can customize colors via the shortcode:
+
+- `primary_color`: Sets the primary accent color (default: `#2F4C84`)
+- CSS variable: `--edd-sl-primary-color`
+
+All components that use the primary color will automatically inherit the custom value.
+
+To see the original context files, please see: `/.cursor`.
 
 ## Support
 

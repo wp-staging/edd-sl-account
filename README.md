@@ -4,6 +4,8 @@
 
 A modern, React-based customer account dashboard for Easy Digital Downloads that provides a comprehensive interface for managing products, licenses, orders, and subscriptions.
 
+https://github.com/user-attachments/assets/e5ca433a-0c77-4147-8018-aa86547aa44a
+
 ## Description
 
 EDD SL Account is a customer-facing account management plugin that integrates seamlessly with Easy Digital Downloads, Software Licensing, and Recurring. It provides a clean, modern interface built with React and Tailwind CSS, allowing customers to view and manage their digital products, software licenses, order history, and subscription details all in one place.

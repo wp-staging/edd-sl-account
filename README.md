@@ -4,6 +4,8 @@
 
 A modern, React-based customer account dashboard for Easy Digital Downloads that provides a comprehensive interface for managing products, licenses, orders, and subscriptions.
 
+This product was coded primarily by AI, so please use at your own risk.
+
 https://github.com/user-attachments/assets/e5ca433a-0c77-4147-8018-aa86547aa44a
 
 ## Description

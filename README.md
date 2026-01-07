@@ -1,7 +1,6 @@
 # EDD SL Account
 
-<img src="https://img.shields.io/badge/%40tanstack%2Freact--router-%5E1.0.0-green?style=for-the-badge
-" alt="Tanstack Router" /> <img src="https://img.shields.io/badge/%40webpack-%5E5.89.0-green?style=for-the-badge" alt="Webpack" /> <img src="https://img.shields.io/badge/React-18.2.0-green" alt="React 18" /> <img src="https://img.shields.io/badge/%40wordpress%2Fdata-%5E10.37.0-green" alt="WordPress Data" /> <img src="https://img.shields.io/badge/Node.js-%5E18-green" alt="NodeJS" />
+<img src="https://img.shields.io/badge/@tanstack/react--router-^1.0.0-green" alt="Tanstack Router" /> <img src="https://img.shields.io/badge/Webpack-5.8.9-green" alt="Webpack" /> <img src="https://img.shields.io/badge/React-18.2.0-green" alt="React 18" /> <img src="https://img.shields.io/badge/%40wordpress%2Fdata-%5E10.37.0-green" alt="WordPress Data" /> <img src="https://img.shields.io/badge/Node.js-%5E18-green" alt="NodeJS" />
 
 A modern, React-based customer account dashboard for Easy Digital Downloads that provides a comprehensive interface for managing products, licenses, orders, and subscriptions.
 
